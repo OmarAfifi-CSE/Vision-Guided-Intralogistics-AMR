@@ -1,0 +1,22 @@
+# Course Deliverables & Documentation
+deliverables/
+docs/
+*.docx
+*.pdf
+
+# Python Cache & Environments
+__pycache__/
+*.pyc
+venv/
+.env
+
+# IDE & OS Artifacts
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Arduino / ESP32 Build Outputs
+*.hex
+*.bin
+build/
