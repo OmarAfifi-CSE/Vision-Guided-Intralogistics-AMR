@@ -1,0 +1,18 @@
+{
+  "Loading Dock": [
+    140,
+    140
+  ],
+  "Bay 1 (Electronics)": [
+    820,
+    140
+  ],
+  "Bay 2 (Pharma)": [
+    820,
+    500
+  ],
+  "Inspection Dock": [
+    140,
+    500
+  ]
+}
