@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cyber-AMR | Autonomous Intralogistics Supervisory Station</title>
+  
+  <!-- Modern Typography from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Top Global Cyber-Physical Header -->
+  <header class="app-header">
+    <div class="brand-section">
+      <div class="brand-logo">
+        <span class="logo-core"></span>
+        <span class="logo-pulse"></span>
+      </div>
+      <div>
+        <h1 class="brand-title">CYBER-AMR</h1>
+        <p class="brand-subtitle">INDUSTRIAL WMS FLEET CONTROLLER &bull; VISION GUIDANCE</p>
+      </div>
+    </div>
+
+    <div class="header-pills">
+      <div id="pill-anchor" class="status-pill pill-muted">
+        <span class="pill-dot"></span>
+        <span id="txt-anchor">AN-0: SEARCHING</span>
+      </div>
+      <div id="pill-mode" class="status-pill pill-emerald">
+        <span class="pill-dot"></span>
+        <span id="txt-mode">AUTONOMOUS PILOT</span>
+      </div>
+      <div id="pill-link" class="status-pill pill-muted">
+        <span class="pill-dot"></span>
+        <span id="txt-link">UDP: CONNECTING</span>
+      </div>
+      <div class="digital-clock" id="clock-display">00:00:00</div>
+    </div>
+  </header>
+
+  <!-- Main Dual-Column SCADA Layout -->
+  <main class="dashboard-grid">
+    
+    <!-- Left Column: Arena Viewport & Interactive Optical Overlay -->
+    <section class="arena-section">
+      <div class="arena-container" id="arena-container">
+        <!-- Live Video Stream -->
+        <img id="video-stream" src="/video_feed" alt="Cyber-AMR Overhead Video Stream">
+        
+        <!-- Interactive HTML5 Canvas Layer (Overlaid on Video) -->
+        <canvas id="arena-canvas" width="960" height="640"></canvas>
+
+        <!-- Viewport Top Badges -->
+        <div class="viewport-hud-top">
+          <span class="hud-tag">STREAM: 960x640 @ 30 FPS</span>
+          <span class="hud-tag hud-anchor-indicator" id="hud-anchor-indicator">FLOOR ANCHOR: NOT LOCKED</span>
+        </div>
+      </div>
+
+      <!-- Bottom Arena Status Strip -->
+      <div class="arena-status-strip">
+        <div class="status-item-main">
+          <span class="status-label">MISSION STATUS</span>
+          <span class="status-value" id="val-mission-status">SYSTEM INITIALIZING &bull; STANDING BY</span>
+        </div>
+        <div class="status-item-sub">
+          <span class="status-label">ACTIVE DESTINATION</span>
+          <span class="status-value-sub" id="val-active-target">Bay 1 (Electronics)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: High-Density Telemetry & Controls Sidebar -->
+    <aside class="sidebar-section">
+      
+      <!-- Card 1: Docking Stations -->
+      <div class="scada-card">
+        <div class="card-header">
+          <h2 class="card-title">DOCKING BAYS & STATIONS</h2>
+          <span class="card-badge">CLICK OR DRAG ON MAP</span>
+        </div>
+        <div class="bays-list" id="bays-container">
+          <!-- Dynamically populated bay cards -->
+        </div>
+
+        <!-- Custom Waypoint Card (Shown when floor is clicked) -->
+        <div class="custom-waypoint-card" id="custom-waypoint-card" style="display: none;">
+          <div class="custom-card-info">
+            <span class="custom-card-icon">&#9678;</span>
+            <div>
+              <div class="custom-card-title" id="custom-wp-name">Custom Waypoint</div>
+              <div class="custom-card-coords" id="custom-wp-coords">(450, 320)</div>
+            </div>
+          </div>
+          <button class="btn-save-bay" id="btn-save-custom-bay" title="Save as permanent warehouse bay">
+            <span>+ Save Bay</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Card 2: Sonar Obstacle Radar & Safety -->
+      <div class="scada-card">
+        <div class="card-header">
+          <h2 class="card-title">SONAR OBSTACLE SENSOR</h2>
+          <span class="sonar-status-tag" id="sonar-status-tag">CORRIDOR CLEAR</span>
+        </div>
+        <div class="sonar-readout-row">
+          <div class="sonar-metric">
+            <span class="metric-val" id="val-sonar-dist">>300</span>
+            <span class="metric-unit">cm</span>
+          </div>
+          <div class="sonar-safety-level" id="sonar-safety-level">LAYER 0: SAFE</div>
+        </div>
+        <!-- Linear Gauge Bar -->
+        <div class="gauge-track">
+          <div class="gauge-fill" id="sonar-gauge-bar" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Card 3: Rover Hardware Telemetry -->
+      <div class="scada-card">
+        <div class="card-header">
+          <h2 class="card-title">ROVER TELEMETRY (UDP 10Hz)</h2>
+          <span class="card-badge" id="telemetry-badge">ESP32 DUAL-CORE</span>
+        </div>
+        <div class="telemetry-grid">
+          <div class="telem-item">
+            <span class="telem-label">FSM STATE</span>
+            <span class="telem-val telem-highlight" id="val-fsm-state">STANDBY</span>
+          </div>
+          <div class="telem-item">
+            <span class="telem-label">ENCODER LEFT</span>
+            <span class="telem-val" id="val-enc-left">0 ticks</span>
+          </div>
+          <div class="telem-item">
+            <span class="telem-label">ENCODER RIGHT</span>
+            <span class="telem-val" id="val-enc-right">0 ticks</span>
+          </div>
+          <div class="telem-item">
+            <span class="telem-label">FREE SRAM</span>
+            <span class="telem-val" id="val-free-heap">-- KB</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 4: Action Controls & Teleoperation -->
+      <div class="scada-card">
+        <div class="card-header">
+          <h2 class="card-title">FLEET CONTROL & ACTUATION</h2>
+          <span class="card-badge">MANUAL / AUTO</span>
+        </div>
+        
+        <div class="actions-row">
+          <button class="btn-action btn-mode" id="btn-toggle-mode">
+            <span class="btn-key">[M]</span>
+            <span class="btn-text" id="btn-mode-text">Toggle Manual</span>
+          </button>
+          <button class="btn-action btn-eject" id="btn-eject-cargo">
+            <span class="btn-key">[E]</span>
+            <span class="btn-text">Eject Cargo</span>
+          </button>
+        </div>
+
+        <button class="btn-action btn-reset" id="btn-reset-goal">
+          <span class="btn-key">[X]</span>
+          <span class="btn-text">Emergency Halt / Reset Destination</span>
+        </button>
+
+        <!-- On-Screen Tactile D-Pad for Manual Teleop -->
+        <div class="teleop-dpad" id="teleop-dpad">
+          <div class="dpad-row">
+            <button class="dpad-key" data-key="w" id="key-w"><span>W</span></button>
+          </div>
+          <div class="dpad-row">
+            <button class="dpad-key" data-key="a" id="key-a"><span>A</span></button>
+            <button class="dpad-key" data-key="s" id="key-s"><span>S</span></button>
+            <button class="dpad-key" data-key="d" id="key-d"><span>D</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Help & Shortcuts -->
+      <footer class="sidebar-footer">
+        <span>SHORTCUTS: [M] Mode &bull; [E] Eject &bull; [X] Stop &bull; [1-4] Bays &bull; [WASD] Drive</span>
+      </footer>
+
+    </aside>
+  </main>
+
+  <!-- Core Dashboard Client Scripts -->
+  <script src="js/arena_canvas.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
