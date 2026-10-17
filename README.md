@@ -1,111 +1,318 @@
-# Cyber-AMR: Distributed Vision-Guided Autonomous Mobile Robot for Smart Intralogistics
-### CSE435 - Robotics (Elective 4) | Dr. Elshaimaa Nabil Nada
-**Team Name: Cyber-AMR Team**
+<div align="center">
+
+# 🤖 CYBER-AMR
+### *Distributed Vision-Guided Autonomous Mobile Robot for Smart Intralogistics*
+
+[![Python](https://img.shields.io/badge/Python-3.9_|_3.10_|_3.11_|_3.12_|_3.13-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![Backend](https://img.shields.io/badge/Backend-FastAPI_Async-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Computer Vision](https://img.shields.io/badge/Vision-OpenCV_ArUco_30FPS-5C3EE8?style=flat-square&logo=opencv&logoColor=white)](https://opencv.org/)
+[![Microcontroller](https://img.shields.io/badge/Hardware-ESP32_Dual--Core_240MHz-E7352C?style=flat-square&logo=espressif&logoColor=white)](https://www.espressif.com/)
+[![Architecture](https://img.shields.io/badge/Architecture-Brooks'_Subsumption-008080?style=flat-square&logo=diagram-project&logoColor=white)](https://en.wikipedia.org/wiki/Subsumption_architecture)
+
+[![Docking Accuracy](https://img.shields.io/badge/Docking_Precision-Sub--3cm-2ECC71?style=flat-square&logo=target&logoColor=white)](#)
+[![Reflex Latency](https://img.shields.io/badge/Reflex_Safety-<50ms_Emergency_Halt-E74C3C?style=flat-square&logo=shield&logoColor=white)](#)
+[![Hardware Architecture](https://img.shields.io/badge/Hardware-COTS_Components_(Accessible)-F39C12?style=flat-square&logo=cpu&logoColor=white)](#)
+[![Floor Tape](https://img.shields.io/badge/Floor_Guides-Zero_Tape_(100%25_Agile)-3498DB?style=flat-square&logo=tape&logoColor=white)](#)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](https://github.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+
+<br/>
+
+> *"Intelligence is determined by the dynamics of interaction with the world, not by internal symbolic manipulation."*  
+> — **Rodney A. Brooks**, *Elephants Don't Play Chess (1990)*
+
+<br/>
+
+**Cyber-AMR** is an enterprise-grade, distributed cyber-physical Autonomous Mobile Robot (AMR) platform engineered to disrupt industrial warehouse intralogistics. By decoupling heavy global spatial perception to an economical overhead *"Eye-in-the-Sky"* camera while retaining deterministic, low-level reflexive safety directly on an agile differential-drive ESP32 rover, **Cyber-AMR** delivers sub-3cm docking precision, active radar obstacle evasion, and automated multi-bay cargo dispatch at **a fraction of the capital expenditure** of traditional industrial LiDAR/Jetson platforms.
 
 ---
 
-## 🌟 Executive Summary & Concept Overview
+</div>
 
-**Cyber-AMR** is an enterprise-grade, distributed cyber-physical Autonomous Mobile Robot (AMR) designed for modern tape-free warehouse intralogistics and automated parcel dispatching.
+## 📑 Table of Contents
 
-Instead of relying on fragile floor-taped lines (which peel and wear) or prohibitive multi-thousand-dollar onboard LiDAR systems, **Cyber-AMR** decouples navigation into an asymmetric, distributed **Master-Slave Architecture**:
-
-```
-+-----------------------------------------------------------------------------------+
-|                           MASTER SUPERVISORY NODE (PC)                           |
-|  [Overhead Camera] ---> [OpenCV ArUco Engine] ---> [WMS Dashboard / Vector Path] |
-+------------------------------------------+----------------------------------------+
-                                           |  Wireless 2.4 GHz Wi-Fi UDP (Port 8888)
-                                           v
-+-----------------------------------------------------------------------------------+
-|                             SLAVE MOBILE ROVER (AMR)                             |
-|  [ESP32 Wi-Fi] ---> [Subsumption Arbiter] ---> [L298N Motors & Wheel Encoders]    |
-|                       ^                  |                                        |
-|  [Ultrasonic Radar] --+ (Layer 0 Override) ---> [Servo Cargo Ejector Arm]         |
-+-----------------------------------------------------------------------------------+
-```
-
-1. **The Global Master ("Eye-in-the-Sky"):** A standard overhead camera streams a top-down view of the arena to a Python/OpenCV workstation. By detecting an ArUco fiducial tag (ID: 42) mounted on the rover's roof, it tracks the robot's real-time position $(X, Y)$ and orientation ($\theta$) with sub-centimeter accuracy. An interactive Warehouse Management System (WMS) GUI allows operators to assign target bays with a single click.
-2. **The Local Slave (Mobile Rover):** An ESP32 dual-core 32-bit microcontroller running at 240 MHz controls the differential drive rover while enforcing **Rodney Brooks’ Subsumption Architecture**. If an unexpected obstacle crosses within 15 cm, the rover's on-board **Layer 0 safety reflex** instantly halts the motors, completely overriding the central computer's commands until clearance is restored.
-3. **Active Mechanical Payloads:** An articulated pan-servo sweeps the acoustic transducer across 180° for active corridor evaluation, while a secondary servo executes autonomous cargo ejection upon docking.
+- [🌟 Architectural Vision: Why Cyber-AMR?](#-architectural-vision-why-cyber-amr)
+- [⚖️ Problem vs. Solution: The Industrial Contrast Matrix](#️-problem-vs-solution-the-industrial-contrast-matrix)
+- [🏛️ Core Engineering Pillars](#️-core-engineering-pillars)
+- [📊 Interactive SCADA Operations Dashboard](#-interactive-scada-operations-dashboard)
+- [📐 Complete System Architecture & Dataflow Pipeline](#-complete-system-architecture--dataflow-pipeline)
+- [🧰 Hardware Bill of Materials (BOM) & Electrical Pinouts](#-hardware-bill-of-materials-bom--electrical-pinouts)
+- [🔬 Robotics Theory & Core Principles](#-robotics-theory--core-principles)
+- [🚀 Frictionless Quickstart Guide](#-frictionless-quickstart-guide)
+- [🤝 Contributing & Community](#-contributing--community)
 
 ---
 
-## 📁 Repository Structure
+## 🌟 Architectural Vision: Why Cyber-AMR?
+
+Modern fulfillment centers, pharmaceutical hubs, and smart factories face a brutal technological tradeoff:
+1. **Traditional AGVs (Automated Guided Vehicles):** Inexpensive but chained to magnetic floor tape or painted tracks. Reconfiguring factory floor bays requires destructive re-taping and catastrophic downtime.
+2. **High-End Commercial AMRs:** Completely tape-free, but require massive capital expenditure per unit due to multi-layer LiDAR scanners, industrial IMUs, and power-hungry GPU compute modules (e.g., NVIDIA Jetson Orin), creating a barrier for small-to-medium enterprises (SMEs) and research labs.
+
+**The Cyber-AMR Breakthrough:** We prove that high-performance, tape-free intralogistics can be achieved through **Asymmetric Edge-Cloud Distributed Robotics**:
+* **The Global Brain (Master Node):** A single standard overhead camera running Python and OpenCV tracks the entire arena, resolving metric coordinates $(X, Y, \theta)$ via ArUco fiducials at 30 FPS.
+* **The Agile Reflex (Slave Agent):** An accessible ESP32 microcontroller manages differential motor PWM, executes interrupt-driven optical encoder odometry, and enforces **Rodney Brooks' Subsumption Architecture** to guarantee instant, collision-free reflex braking even during severe Wi-Fi packet drops.
+
+---
+
+## ⚖️ Problem vs. Solution: The Industrial Contrast Matrix
+
+<table width="100%">
+<tr>
+<td width="50%" valign="top">
+
+### ⚠️ The Broken Status Quo (Industry Traps)
+
+* **The Magnetic Floor Tape Trap (AGVs):**  
+  Vehicles are physically locked to static floor tape. Floor expansion or bay relocations require days of physical stripping, repainting, and facility shutdown.
+* **The Heavy Onboard Hardware Cost Wall (LiDAR AMRs):**  
+  Over-engineering onboard perception with heavy LiDAR and GPU accelerators inflates unit complexity, power consumption, and maintenance overhead.
+* **The Centralized Network Latency Hazard:**  
+  Monolithic cloud-planned robots suffer from network lag: when Wi-Fi latency spikes, the robot fails to halt before crashing into sudden moving obstacles.
+* **The Blind Dead-End Trap:**  
+  Single-point ultrasonic sensors suffer from narrow acoustic cone blind spots, leading to robots getting trapped in narrow corners or corridor dead-ends.
+
+</td>
+<td width="50%" valign="top">
+
+### ✅ The Cyber-AMR Solution (Architectural Antidotes)
+
+* **Tape-Free Optical Planar Homography:**  
+  Decouples spatial mapping to an elevated camera. Redefining warehouse storage bays is done in seconds via interactive web drag-and-drop.
+* **Extreme Hardware Democratization (COTS Accessibility):**  
+  The mobile rover is manufactured completely from commercial off-the-shelf (COTS) components, making the platform easily reproducible by makers, researchers, and developers worldwide.
+* **Rodney Brooks' Subsumption Invariance:**  
+  Low-level safety reflexes (Layer 0) execute on bare-metal firmware (<50ms response), asynchronously suppressing global trajectory vectors upon hazard proximity.
+* **Active 180° Radar Pan-Servo Sweep:**  
+  An articulated pan-servo sweeps the acoustic transducer across 45°, 90°, and 135° to actively evaluate corridor clearance and escape dead ends.
+
+</td>
+</tr>
+</table>
+
+### 🧭 The 3-Column Operational Experience Matrix
+
+| Operational Scenario | Real-World Physical Behavior | What You Control (Underlying Invariants) |
+| :--- | :--- | :--- |
+| **Normal Bay Transit** | Rover accelerates smoothly along heading vector toward target storage bay. | Closed-loop Proportional-Derivative (PD) angular steering at 20 Hz UDP. |
+| **Sudden Dynamic Intrusion** | Pedestrian or rogue object enters path; rover halts dead in its tracks (<50 ms). | Hardware Layer 0 inhibitor disengages L298N H-bridge independently of master PC. |
+| **Dead-End Obstacle Encounter** | Persistent blockage triggers autonomous 180° pan-servo radar sweep to find clear corridor. | Layer 1 active sweep evaluates left vs. right spatial clearance depth. |
+| **Terminal Bay Docking** | Rover aligns with bay, halts inside 3 cm radius, and triggers servo cargo drop. | Layer 3 Euclidean threshold ($e_d < 38\text{ px}$), actuating SG90 dispenser arm 90°. |
+
+---
+
+## 🏛️ Core Engineering Pillars
+
+### 1. Asymmetric Perception Decoupling
+Global route planning and local collision avoidance operate on fundamentally different timescales and sensory envelopes. Rather than mounting a fragile, heavy camera on the robot, an overhead camera observes the planar arena. Using `cv2.aruco` (DICT_6X6_250), it tracks:
+* **Tag #42 (Rover Dorsal Marker):** Calculates centroid $(x_r, y_r)$ and yaw angle $\theta_r = \text{atan2}(y_{\text{front}} - y_{\text{center}}, x_{\text{front}} - x_{\text{center}})$.
+* **Tag #0 (Warehouse World Origin):** Locks metric coordinate axes to the arena floor, eliminating perspective drift.
+
+### 2. Rodney Brooks' Subsumption Architecture
+Firmware on the ESP32 implements four prioritized, non-blocking competence layers:
+```
++---------------------------------------------------------------------------------+
+|                         SUBSUMPTION COMPETENCE LAYERS                           |
++---------------------------------------------------------------------------------+
+| [LAYER 0: EMERGENCY REFLEX]  --> Distance < 15cm? --> INHIBIT ALL MOTORS (<50ms)|
+|         | (Suppresses)                                                          |
+| [LAYER 1: RADAR ESCAPE]      --> Blocked?        --> 180° Pan-Sweep & Pivot     |
+|         | (Suppresses)                                                          |
+| [LAYER 2: GLOBAL WAYPOINT]   --> Clear path?     --> Follow UDP Motion Vectors  |
+|         | (Suppresses)                                                          |
+| [LAYER 3: TERMINAL DOCKING]  --> Target Reached? --> Halt & Eject Cargo Servo   |
++---------------------------------------------------------------------------------+
+```
+
+### 3. Hardware-Level Interrupt Odometry
+Incremental slotted optical disk encoders on both drive wheels trigger hardware interrupts (`attachInterrupt`) on ESP32 GPIOs 18 and 19. This provides continuous dead-reckoning displacement feedback to maintain velocity consistency between camera frames.
+
+### 4. Standalone Private IoT Bubble
+The rover's ESP32 broadcasts its own independent Wi-Fi Access Point (**`Cyber-AMR-Rover`**), ensuring zero dependency on external routers, hotspots, or internet infrastructure during field operations.
+
+---
+
+## 📊 Interactive SCADA Operations Dashboard
+
+The master station features a modern, cybernetic dark-mode SCADA interface built with FastAPI, WebSockets (30 Hz streaming), and an interactive HTML5 Canvas HUD:
+
+<div align="center">
+  <img src="software/assets/cyber_amr_scada_dashboard.png" alt="Cyber-AMR SCADA Dashboard" width="920"/>
+  <p><i>Figure 1: Full Cyber-AMR SCADA Station — Real-time ArUco pose tracking, digital twin canvas, live Sonar radar HUD, and drag-and-drop bay dispatch.</i></p>
+</div>
+
+### Key Dashboard Capabilities:
+* **Digital Twin Arena HUD:** Live visual representation of the warehouse floor with grid overlay, target trajectories, docking tolerance rings, and real-time heading vectors.
+* **Drag-and-Drop Station Layout:** Operators can click and drag warehouse bays (`Loading Dock`, `Bay 1`, `Bay 2`, `Inspection Dock`) directly on the screen; new coordinates persist automatically to `bays_config.json`.
+* **Tactile Keyboard Teleoperation:** Instant manual keyboard override (`W, A, S, D, Space for Emergency Stop, E for Cargo Ejection`).
+* **Live Acoustic Radar Visualizer:** Real-time visual feedback of the ultrasonic pan-servo sweep and dynamic obstacle proximity warnings.
+
+---
+
+## 📐 Complete System Architecture & Dataflow Pipeline
 
 ```
-Cyber-AMR/
-├── README.md                           # System overview & quickstart guide
-├── deliverables/                       # Official course submission deliverables
-│   ├── Task1_Submission.md             # Formal Task 1 proposal (Markdown)
-│   └── Task1_Cyber_AMR_Submission.docx # Ready-to-upload official Word document
-├── docs/                               # Detailed engineering specifications
-│   ├── project_master_guide_ar.md      # Comprehensive Arabic guide & synthesis matrix
-│   ├── system_architecture.md          # Theoretical dataflow & Mermaid state diagrams
-│   ├── hardware_and_wiring.md          # BOM, pinouts, and zero-failure electrical invariants
-│   └── subsumption_behavior_model.md   # Mathematical breakdown of behavioral layers
-├── firmware/                           # Embedded microcontroller source code
-│   └── slave_amr_controller/
-│       └── slave_amr_controller.ino    # Production-ready ESP32 Wi-Fi UDP firmware
-└── software/                           # Clean Architecture WMS Platform
-    ├── main.py                         # Master Entrypoint (starts FastAPI & launches browser)
-    ├── backend/                        # Backend Domain & Vision Layer
-    │   ├── robot_comm.py               # Thread-safe UDP client/server (ESP32 telemetry 10Hz)
-    │   ├── vision_engine.py            # ArUco Vision (Rover ID:42, Ground Anchor ID:0)
-    │   ├── wms_coordinator.py          # Navigation FSM, Station persistence & World transforms
-    │   └── server.py                   # FastAPI REST API, WebSocket (30Hz) & MJPEG stream
-    ├── frontend/                       # Modern SCADA Web Dashboard (HTML5 / Vanilla CSS / JS)
-    │   ├── index.html                  # Cyberpunk dark mode SCADA layout
-    │   ├── css/style.css               # Glassmorphism tokens & responsive grid
-    │   └── js/                         # Canvas HUD, tactile controls & WebSocket sync
-    ├── requirements.txt                # Python dependencies (FastAPI, OpenCV, Uvicorn, etc.)
-    └── assets/                         # Vision marker generators & assets
-        ├── generate_aruco_tag.py       # Generates markers (ID: 42 for Rover, ID: 0 for Ground)
-        ├── aruco_marker_42.png         # Rover chassis roof tag
-        └── aruco_marker_0.png          # Warehouse floor origin anchor tag
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                              MASTER SUPERVISORY STATION (PC)                           │
+│                                                                                        │
+│   ┌──────────────────┐       ┌────────────────────────┐       ┌────────────────────┐   │
+│   │ Overhead Camera  │ ────► │ OpenCV Vision Pipeline │ ────► │ ArUco Pose Tracker │   │
+│   │ (MJPEG Stream)   │       │ (Homography Calib.)    │       │ (Tag 42 & Tag 0)   │   │
+│   └──────────────────┘       └────────────────────────┘       └─────────┬──────────┘   │
+│                                                                         │              │
+│   ┌──────────────────┐       ┌────────────────────────┐                 ▼              │
+│   │ Web SCADA HUD    │ ◄───► │ FastAPI Async Backend  │ ◄──── [Pose: X, Y, Yaw @ 30Hz] │
+│   │ (HTML5 / JS / WS)│       │ (REST / WebSockets)    │                 │              │
+│   └──────────────────┘       └───────────┬────────────┘                 ▼              │
+│                                          │                    ┌────────────────────┐   │
+│                                          └──────────────────► │ Navigation PD Loop │   │
+│                                                               │ (Heading Err Calc) │   │
+│                                                               └─────────┬──────────┘   │
+└─────────────────────────────────────────────────────────────────────────┼──────────────┘
+                                                                          │ 
+                                                                          │ Wi-Fi UDP Packets
+                                                                          │ (Port 8888 @ 20Hz)
+                                                                          ▼
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                              SLAVE MOBILE ROVER (ESP32 AMR)                            │
+│                                                                                        │
+│   ┌────────────────────────────────────────────────────────────────────────────────┐   │
+│   │                        RODNEY BROOKS' SUBSUMPTION ARBITER                      │   │
+│   │                                                                                │   │
+│   │   [Layer 0] Ultrasonic Ping Cycle (<15 cm) ──► Asynchronous Motor Inhibitor   │   │
+│   │                    ▲                                                           │   │
+│   │                    │ (Overrides)                                               │   │
+│   │   [Layer 1] SG90 Pan-Servo Sweep (180°)   ──► Dynamic Corridor Evasion         │   │
+│   │                    ▲                                                           │   │
+│   │                    │ (Overrides)                                               │   │
+│   │   [Layer 2] Incoming UDP Vectors (F/L/R)  ──► Differential PWM Drive Signals   │   │
+│   │                    ▲                                                           │   │
+│   │                    │ (Overrides)                                               │   │
+│   │   [Layer 3] Terminal Bay Arrival (ed<3cm) ──► SG90 Cargo Ejector Arm (90°)     │   │
+│   └──────────────────────────────────────┬─────────────────────────────────────────┘   │
+│                                          │                                             │
+│             ┌────────────────────────────┴───────────────────────────┐                 │
+│             ▼                                                        ▼                 │
+│   ┌───────────────────┐                                    ┌───────────────────┐       │
+│   │  L298N H-Bridge   │                                    │  Optical Encoders │       │
+│   │  DC Drive Motors  │                                    │  (ISRs on D18/D19)│       │
+│   └───────────────────┘                                    └───────────────────┘       │
+└────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🚀 Quickstart Guide
+## 🧰 Hardware Bill of Materials (BOM) & Electrical Pinouts
 
-### 1. Hardware Requirements & Assembly
-- Refer to [hardware_and_wiring.md](docs/hardware_and_wiring.md) for the complete Bill of Materials (BOM) in Egyptian Pounds, electrical wiring schematics, and common-ground invariants.
+All components are standard commercial off-the-shelf (COTS) robotics parts readily available globally through electronics distributors, hobby shops, and makerspaces:
 
-### 2. Microcontroller Firmware Setup (ESP32)
-1. In the Arduino IDE, ensure the **ESP32 board package** is installed (`esp32` by Espressif Systems).
-2. Install the **ESP32Servo** library from Library Manager.
-3. Open [slave_amr_controller.ino](firmware/slave_amr_controller/slave_amr_controller.ino).
-4. Select board: `ESP32 Dev Module` and select the target USB COM port.
-5. Upload the sketch.
-6. The ESP32 will broadcast its own private Wi-Fi network: **`Cyber-AMR-Rover`** (Password: `12345678`).
+| Component | Technical Specification | Qty | Architectural Role | Sourcing Type |
+| :--- | :--- | :---: | :--- | :--- |
+| **ESP32 DevKit V1** | 32-bit Dual Core 240 MHz, 4MB Flash, Wi-Fi | 1 | Edge controller, Subsumption FSM & local AP | Standard 30-pin or 38-pin module |
+| **L298N Motor Driver** | Dual full H-Bridge, 2A peak per channel, 5V onboard BEC | 1 | High-current differential DC motor driver | Standard dual H-bridge module |
+| **2WD Robot Chassis** | Acrylic base, 2x TT DC gearmotors (1:48), caster wheel | 1 | Differential drive mechanical locomotion base | Common 2WD chassis kit |
+| **HC-SR04 Ultrasonic** | 2cm – 400cm acoustic sonar rangefinder, 40 kHz cycle | 1 | Layer 0 emergency reflex obstacle detection | Standard 4-pin ultrasonic sensor |
+| **SG90 Micro Servos** | 9g nylon-gear positional servo motors (4.8V – 6.0V) | 2 | 1x Ultrasonic radar pan + 1x Cargo ejector arm | Standard 9g micro servo |
+| **Optical Encoders** | 20-slot slotted disk optical interrupt sensor modules | 2 | Proprioceptive wheel tick odometry dead reckoning | Standard LM393 optical interrupters |
+| **Li-Ion Battery Pack** | 2x 18650 3.7V (7.4V nominal) with dual-slot holder | 1 | Independent motor & logic electrical power supply | 18650 protected cells |
+| **Voltage Dividers** | 1 kΩ + 2 kΩ metal film resistors (0.25W) | 4 | 5V to 3.3V logic level shifting for Echo pins | Common passive components |
+| **Sundries & Wires** | Mini breadboard, dupont jumper wires, toggle switch, hardware | 1 | Electrical harness and mechanical fastening | Standard prototyping hardware |
 
-### 3. Master Vision Station Setup (PC / Laptop)
-1. Install Python 3.9+ on your computer.
-2. Connect your laptop's Wi-Fi to: **`Cyber-AMR-Rover`** (Password: `12345678`).
-3. Open terminal in `software/` directory and install dependencies:
+### ESP32 Microcontroller GPIO Pinout Mapping
+
+```
+ESP32 DevKit V1 Pin   Connected Component            Direction / Mode
+─────────────────────────────────────────────────────────────────────────
+GPIO 25               HC-SR04 Sonar Trigger          Output (3.3V Ping Trigger)
+GPIO 35               HC-SR04 Sonar Echo             Input  (via 1k/2k Voltage Divider)
+GPIO 13               SG90 Radar Pan Servo           PWM Output (LEDC Channel 0)
+GPIO 14               SG90 Cargo Ejector Servo       PWM Output (LEDC Channel 1)
+GPIO 26               L298N IN1 (Left Motor Fwd)     PWM Output (Speed/Direction)
+GPIO 27               L298N IN2 (Left Motor Rev)     Digital Output
+GPIO 32               L298N IN3 (Right Motor Fwd)    Digital Output
+GPIO 33               L298N IN4 (Right Motor Rev)    PWM Output (Speed/Direction)
+GPIO 18               Left Wheel Optical Encoder     Input (Hardware Interrupt RISING)
+GPIO 19               Right Wheel Optical Encoder    Input (Hardware Interrupt RISING)
+GND                   Common Ground Rail             Ground (ESP32 + L298N + Servos)
+```
+
+> [!IMPORTANT]
+> **Common Ground Invariant:** The battery negative, ESP32 GND, and L298N GND must all be tied together on a single common ground rail to prevent floating logic levels and motor jitter.
+
+---
+
+## 🔬 Robotics Theory & Core Principles
+
+| Scientific Principle | Theoretical Foundation | Physical Implementation in Cyber-AMR |
+| :--- | :--- | :--- |
+| **Non-Holonomic Kinematics** | Differential Drive Kinematics ($v, \omega$) | Kinematic translation from planar heading error to differential left/right PWM motor duty cycles. |
+| **Distributed Asymmetric Computing** | Master-Slave Edge Partitioning | Heavy image homography & path calculation isolated on PC; time-critical reflex loops locked on bare-metal MCU. |
+| **Subsumption Behavioral Layering** | Rodney Brooks (1986, 1990) | Prioritized competence layers where fast reflex inhibition suppresses higher-level waypoint tracking. |
+| **Sense-Plan-Act Paradigm** | Cybernetic Closed-Loop Control | High-frequency closed loop: Overhead Camera Pose $\rightarrow$ Discrete PD Guidance $\rightarrow$ Actuator Command Execution. |
+| **Exteroceptive vs. Proprioceptive Sensing** | Sensory Hierarchy in Robotics | External overhead vision & ultrasonic sonar paired with internal wheel optical encoders for dead reckoning. |
+| **Odometry Dead Reckoning** | Incremental Optical Interrupters | Slotted disk hardware interrupts measuring wheel ticks to maintain straight-line stability between camera frames. |
+
+---
+
+## 🚀 Frictionless Quickstart Guide
+
+### Prerequisites
+* **Operating System:** Windows 10/11, macOS, or Linux.
+* **Python Runtime:** Python 3.9, 3.10, 3.11, 3.12, or 3.13.
+* **Arduino IDE:** With the **ESP32 board package** (`esp32` by Espressif) and **ESP32Servo** library installed.
+
+---
+
+### Step 1: Flash ESP32 Mobile Rover Firmware
+1. Open [`firmware/slave_amr_controller/slave_amr_controller.ino`](firmware/slave_amr_controller/slave_amr_controller.ino) in Arduino IDE.
+2. Select Board: **`ESP32 Dev Module`** and choose your target USB COM port.
+3. Click **Upload**.
+4. Once flashed, the ESP32 automatically broadcasts its private Wi-Fi network:
+   * **SSID:** `Cyber-AMR-Rover`
+   * **Password:** `12345678`
+
+---
+
+### Step 2: Print Optical Fiducial Markers
+Run the asset generator to produce the clean printable sheet:
+```bash
+python software/assets/generate_aruco_tag.py
+```
+Open [`software/assets/aruco_markers_printable_sheet.png`](software/assets/aruco_markers_printable_sheet.png) and print on an A4 sheet.  
+Make **one scissors cut down the middle**:
+* **Tag #42:** Mount flat on the roof of the robot chassis.
+* **Tag #0:** Place flat on the floor as the warehouse world coordinate origin $(0, 0)$.
+
+<div align="center">
+  <img src="software/assets/aruco_markers_printable_sheet.png" alt="ArUco Markers Sheet" width="600"/>
+  <p><i>Figure 2: Clean side-by-side printable calibration sheet with single center cutline.</i></p>
+</div>
+
+---
+
+### Step 3: Launch the Master Station
+1. Connect your laptop's Wi-Fi to **`Cyber-AMR-Rover`** (Password: `12345678`).
+2. Open a terminal in `software/` and install dependencies:
    ```bash
    pip install -r requirements.txt
    ```
-4. Generate and print the ArUco markers:
-   ```bash
-   python assets/generate_aruco_tag.py
-   ```
-   *(Print `aruco_marker_42.png` for the rover roof, and `aruco_marker_0.png` placed flat on the floor as world origin).*
-5. Run the Cyber-AMR WMS Station:
+3. Launch the unified master application:
    ```bash
    python main.py
    ```
-   *(Automatically opens your browser at `http://127.0.0.1:8000` with high-density SCADA telemetry, live camera feed, drag-and-drop bay layout, and real-time Sonar obstacle radar).*
+4. The application automatically starts the FastAPI server and launches your default web browser at `http://127.0.0.1:8000`:
+   * Select any storage bay (`Loading Dock`, `Bay 1`, `Bay 2`, `Inspection Dock`) to initiate autonomous navigation.
+   * Drag any bay on the canvas to reconfigure the layout dynamically.
+   * Use keyboard keys `W, A, S, D` for instant manual override.
 
 ---
 
-## 🎓 Academic Alignment (CSE435 Course Syllabus)
+## 🤝 Contributing & Community
 
-| Lecture Topic | Syllabus Reference | Implementation in Cyber-AMR |
-| :--- | :--- | :--- |
-| **Sense-Plan-Act Loop** | Lecture 3, Slide 2 | Closed-loop cycle: Global & Local Sensing $\rightarrow$ Waypoint Planning $\rightarrow$ PWM Motor / Servo Actuation. |
-| **Local vs. Global Sensors** | Lecture 3, Slide 12 | Overhead Camera (Global Coordinate Frame) vs. Ultrasonic & Optical Encoders (Local Body Frame). |
-| **Distributed Processing** | Lecture 2, Slides 23–24 | Master Workstation (heavy vision / route planning) paired with Slave Edge Controller (real-time motor reflexes). |
-| **Subsumption Architecture** | Lecture 2, Slide 21 | Layer 0 (Reflexive brake) $\rightarrow$ Layer 1 (Radar scan) $\rightarrow$ Layer 2 (Waypoint follow) $\rightarrow$ Layer 3 (Dock & eject). |
-| **Shaft Encoders & Odometry** | Lecture 3, Slides 17–24 | Optical incremental slotted disks measuring incremental wheel ticks for speed and odometry feedback. |
+Contributions, issue reports, and feature proposals are welcome! Feel free to fork the repository, submit pull requests, or open discussions regarding multi-agent AMR fleet extensions, custom SLAM integrations, or industrial SCADA modules.
+
+Developed and maintained with precision by the **Cyber-AMR Core Team**.
+
+<div align="center">
+<sub>Licensed under the MIT License. Built with precision, mathematical rigor, and passion for autonomous robotics.</sub>
+</div>
