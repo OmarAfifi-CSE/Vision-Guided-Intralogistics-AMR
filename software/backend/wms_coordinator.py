@@ -19,8 +19,8 @@ DOCKING_TOLERANCE_PX = 38
 
 DEFAULT_BAYS = {
     "Loading Dock":        [140, 140],
-    "Bay 1 (Electronics)": [760, 140],
-    "Bay 2 (Pharma)":      [760, 500],
+    "Bay 1 (Electronics)": [820, 140],
+    "Bay 2 (Pharma)":      [820, 500],
     "Inspection Dock":     [140, 500]
 }
 
@@ -38,7 +38,7 @@ class WMSCoordinator:
         self.bay_world_offsets: Dict[str, Tuple[float, float]] = {}
 
         self.active_station: str = "Bay 1 (Electronics)"
-        self.target_screen_coords: Optional[Tuple[int, int]] = tuple(self.bays.get(self.active_station, [760, 140]))
+        self.target_screen_coords: Optional[Tuple[int, int]] = tuple(self.bays.get(self.active_station, [820, 140]))
         self.custom_waypoint: Optional[Tuple[int, int]] = None
         self.custom_waypoint_world: Optional[Tuple[float, float]] = None
 
@@ -46,6 +46,13 @@ class WMSCoordinator:
         self.docking_phase: str = "IDLE"
         self.docking_timestamp: float = 0.0
         self.mission_status: str = "SYSTEM ONLINE | STANDING BY"
+
+        # Multi-Stop Tour / Milk-Run State Machine
+        self.is_route_active: bool = False
+        self.route_queue: list = []
+        self.route_index: int = 0
+        self.dwell_time_sec: float = 5.0
+        self.dwell_remaining: float = 0.0
 
         # Register hardware payload acknowledgment callback
         self.comm.on_payload_delivered = self._on_hardware_delivered
@@ -66,6 +73,10 @@ class WMSCoordinator:
         """Dispatches rover to a predefined docking bay."""
         with self._lock:
             if name in self.bays:
+                self.is_route_active = False
+                self.route_queue = []
+                self.route_index = 0
+                self.dwell_remaining = 0.0
                 self.active_station = name
                 self.custom_waypoint = None
                 self.custom_waypoint_world = None
@@ -76,6 +87,10 @@ class WMSCoordinator:
     def set_custom_waypoint(self, x: int, y: int):
         """Sets an arbitrary target destination on the arena floor."""
         with self._lock:
+            self.is_route_active = False
+            self.route_queue = []
+            self.route_index = 0
+            self.dwell_remaining = 0.0
             self.custom_waypoint = (x, y)
             self.target_screen_coords = (x, y)
             self.active_station = f"Custom Waypoint ({x}, {y})"
@@ -85,6 +100,73 @@ class WMSCoordinator:
             # Calculate world coordinate relative to Anchor 0 if active
             world_pt = self.vision.screen_to_world(x, y)
             self.custom_waypoint_world = world_pt
+
+    def start_route(self, stations: Optional[list] = None, dwell_sec: float = 5.0, restart: bool = False) -> bool:
+        """Initializes and begins autonomous multi-stop warehouse tour (Milk-Run)."""
+        with self._lock:
+            # Idempotency guard: prevent duplicate API calls/double-clicks from resetting mid-tour
+            if self.is_route_active and not restart:
+                return True
+
+            if not isinstance(stations, (list, tuple)):
+                stations = None
+
+            if not stations:
+                # Default 4-corner balanced sequence: Loading Dock -> Inspection Dock -> Bay 1 -> Bay 2 -> Loading Dock
+                preferred = [
+                    "Loading Dock",
+                    "Inspection Dock",
+                    "Bay 1 (Electronics)",
+                    "Bay 2 (Pharma)",
+                    "Loading Dock"
+                ]
+                stations = [b for b in preferred if b in self.bays]
+                if not stations:
+                    stations = list(self.bays.keys())
+                    if len(stations) > 1:
+                        stations.append(stations[0])
+
+            valid = [s for s in stations if s in self.bays]
+            if not valid:
+                return False
+
+            try:
+                dwell_val = float(dwell_sec)
+                if math.isnan(dwell_val) or math.isinf(dwell_val):
+                    dwell_val = 5.0
+            except (ValueError, TypeError):
+                dwell_val = 5.0
+
+            self.is_route_active = True
+            self.route_queue = valid
+            self.route_index = 0
+            self.dwell_time_sec = max(1.0, dwell_val)
+            self.dwell_remaining = 0.0
+            self.custom_waypoint = None
+            self.custom_waypoint_world = None
+
+            first_station = self.route_queue[0]
+            self.active_station = first_station
+            self.target_screen_coords = tuple(self.bays[first_station])
+            self.docking_phase = "IDLE"
+            self.autonomous_mode = True
+            self.mission_status = f"WAREHOUSE TOUR INITIALIZED: CRUISING TO STOP 1/{len(self.route_queue)} [{first_station}]"
+            return True
+
+    def cancel_route(self):
+        """Aborts active multi-stop tour immediately and halts the vehicle."""
+        with self._lock:
+            self.is_route_active = False
+            self.route_queue = []
+            self.route_index = 0
+            self.dwell_remaining = 0.0
+            self.target_screen_coords = None
+            self.custom_waypoint = None
+            self.custom_waypoint_world = None
+            self.active_station = "None (Standby)"
+            self.docking_phase = "IDLE"
+            self.comm.send_command('S')
+            self.mission_status = "WAREHOUSE TOUR CANCELLED | STANDING BY"
 
     def save_custom_bay(self, bay_name: Optional[str] = None):
         """Converts active custom waypoint into a permanent docking station."""
@@ -124,12 +206,21 @@ class WMSCoordinator:
     def set_autonomous_mode(self, enabled: bool):
         with self._lock:
             self.autonomous_mode = enabled
+            if not enabled:
+                self.is_route_active = False
+                self.route_queue = []
+                self.route_index = 0
+                self.dwell_remaining = 0.0
             self.docking_phase = "IDLE"
             self.comm.send_command('S')
             self.mission_status = "AUTONOMOUS NAVIGATION ACTIVE" if enabled else "MANUAL TELEOPERATION READY"
 
     def reset_goal(self):
         with self._lock:
+            self.is_route_active = False
+            self.route_queue = []
+            self.route_index = 0
+            self.dwell_remaining = 0.0
             self.target_screen_coords = None
             self.custom_waypoint = None
             self.custom_waypoint_world = None
@@ -145,10 +236,16 @@ class WMSCoordinator:
                 "bays": self.bays,
                 "active_station": self.active_station,
                 "target_coords": self.target_screen_coords,
+                "has_target": self.target_screen_coords is not None,
                 "custom_waypoint": self.custom_waypoint,
                 "autonomous_mode": self.autonomous_mode,
                 "docking_phase": self.docking_phase,
-                "mission_status": self.mission_status
+                "mission_status": self.mission_status,
+                "is_route_active": self.is_route_active,
+                "route_queue": list(self.route_queue),
+                "route_index": self.route_index,
+                "dwell_remaining": round(self.dwell_remaining, 1),
+                "dwell_total": self.dwell_time_sec
             }
 
     def _control_loop(self):
@@ -164,55 +261,105 @@ class WMSCoordinator:
                 tracking = self.vision.get_tracking_state()
                 rover = tracking.get("rover")
 
-                if self.autonomous_mode and self.target_screen_coords and rover:
-                    rx, ry, ryaw = rover["x"], rover["y"], rover["yaw"]
-                    tx, ty = self.target_screen_coords
-
-                    dx = tx - rx
-                    dy = ty - ry
-                    dist = math.hypot(dx, dy)
-                    target_angle = math.atan2(dy, dx)
-                    heading_err = target_angle - ryaw
-
-                    while heading_err > math.pi:  heading_err -= 2 * math.pi
-                    while heading_err < -math.pi: heading_err += 2 * math.pi
-
-                    err_deg = math.degrees(heading_err)
-
-                    if self.docking_phase == "IDLE":
-                        self.docking_phase = "NAVIGATING"
-                        self.mission_status = f"EN ROUTE: {self.active_station}"
-
-                    if self.docking_phase == "NAVIGATING":
-                        if dist < DOCKING_TOLERANCE_PX:
+                if self.autonomous_mode and self.target_screen_coords:
+                    if self.docking_phase in ["IDLE", "NAVIGATING"]:
+                        if not rover:
+                            # Vision tag temporarily lost: brake immediately to prevent runaway collisions
                             self.comm.send_command('S')
-                            self.docking_phase = "VERIFYING_ALIGNMENT"
-                            self.docking_timestamp = now
-                            self.mission_status = f"STATION REACHED: VERIFYING DOCK AT {self.active_station}"
+                            self.mission_status = "VISION SEARCHING: AWAITING ROVER POSE LOCK..."
                         else:
-                            if abs(err_deg) > 22.0:
-                                cmd = 'R' if err_deg > 0 else 'L'
-                                self.comm.send_command(cmd)
-                                self.mission_status = f"STEERING ALIGNMENT (Heading Err: {err_deg:.1f}°)"
+                            rx, ry, ryaw = rover["x"], rover["y"], rover["yaw"]
+                            tx, ty = self.target_screen_coords
+
+                            dx = tx - rx
+                            dy = ty - ry
+                            dist = math.hypot(dx, dy)
+                            target_angle = math.atan2(dy, dx)
+                            heading_err = target_angle - ryaw
+
+                            while heading_err > math.pi:  heading_err -= 2 * math.pi
+                            while heading_err < -math.pi: heading_err += 2 * math.pi
+
+                            err_deg = math.degrees(heading_err)
+
+                            if self.docking_phase == "IDLE":
+                                self.docking_phase = "NAVIGATING"
+                                if self.is_route_active:
+                                    self.mission_status = f"TOUR STOP [{self.route_index + 1}/{len(self.route_queue)}]: CRUISING TO {self.active_station}"
+                                else:
+                                    self.mission_status = f"EN ROUTE: {self.active_station}"
+
+                            if dist < DOCKING_TOLERANCE_PX:
+                                self.comm.send_command('S')
+                                self.docking_phase = "VERIFYING_ALIGNMENT"
+                                self.docking_timestamp = now
+                                self.mission_status = f"STATION REACHED: VERIFYING DOCK AT {self.active_station}"
                             else:
-                                self.comm.send_command('F')
-                                self.mission_status = f"CRUISING TO TARGET (Dist: {dist:.0f} px | Err: {err_deg:.1f}°)"
+                                if abs(err_deg) > 22.0:
+                                    cmd = 'R' if err_deg > 0 else 'L'
+                                    self.comm.send_command(cmd)
+                                    self.mission_status = f"STEERING ALIGNMENT (Heading Err: {err_deg:.1f}°)"
+                                else:
+                                    self.comm.send_command('F')
+                                    self.mission_status = f"CRUISING TO TARGET (Dist: {dist:.0f} px | Err: {err_deg:.1f}°)"
 
                     elif self.docking_phase == "VERIFYING_ALIGNMENT":
-                        if now - self.docking_timestamp > 1.2:
+                        self.comm.send_command('S')
+                        if now - self.docking_timestamp > 1.0:
                             self.comm.send_command('D')
                             self.docking_phase = "UNLOADING"
                             self.docking_timestamp = now
-                            self.mission_status = "EJECTING PAYLOAD (SERVO ACTUATION)..."
+                            self.mission_status = f"DOCK ACTION AT {self.active_station}: ACTUATING SERVO..."
 
                     elif self.docking_phase == "UNLOADING":
-                        if now - self.docking_timestamp > 2.0:
-                            self.docking_phase = "COMPLETE"
-                            self.mission_status = f"CARGO DELIVERED SUCCESSFULLY AT {self.active_station}"
-                            self.target_screen_coords = None
-                            self.custom_waypoint = None
+                        self.comm.send_command('S')
+                        if now - self.docking_timestamp > 1.5:
+                            if self.is_route_active:
+                                self.docking_phase = "DWELLING"
+                                self.docking_timestamp = now
+                                self.dwell_remaining = self.dwell_time_sec
+                                self.mission_status = f"STATION DWELL [{self.active_station}]: {self.dwell_remaining:.1f}s REMAINING"
+                            else:
+                                self.docking_phase = "COMPLETE"
+                                self.mission_status = f"CARGO DELIVERED SUCCESSFULLY AT {self.active_station}"
+                                self.target_screen_coords = None
+                                self.custom_waypoint = None
+
+                    elif self.docking_phase == "DWELLING":
+                        self.comm.send_command('S')
+                        elapsed = now - self.docking_timestamp
+                        remaining = max(0.0, self.dwell_time_sec - elapsed)
+                        self.dwell_remaining = remaining
+                        self.mission_status = f"STATION DWELL [{self.active_station}]: {remaining:.1f}s REMAINING"
+                        if remaining <= 0:
+                            self._advance_route_unlocked()
 
             time.sleep(0.033)  # 30 Hz control cycle
+
+    def _advance_route_unlocked(self):
+        """Advances route queue to next station or completes tour."""
+        found_next = False
+        while self.route_index + 1 < len(self.route_queue):
+            self.route_index += 1
+            next_station = self.route_queue[self.route_index]
+            if next_station in self.bays:
+                self.active_station = next_station
+                self.target_screen_coords = tuple(self.bays[next_station])
+                self.docking_phase = "NAVIGATING"
+                self.docking_timestamp = 0.0
+                self.dwell_remaining = 0.0
+                self.mission_status = f"TOUR STOP [{self.route_index + 1}/{len(self.route_queue)}]: CRUISING TO {next_station}"
+                found_next = True
+                break
+
+        if not found_next:
+            total_stops = len(self.route_queue)
+            self.is_route_active = False
+            self.docking_phase = "COMPLETE"
+            self.mission_status = f"WAREHOUSE TOUR COMPLETED SUCCESSFULLY ({total_stops} STATIONS VISITED)"
+            self.target_screen_coords = None
+            self.dwell_remaining = 0.0
+            self.comm.send_command('S')
 
     def _apply_anchor_transforms_unlocked(self):
         """Synchronizes stations and custom waypoint to Ground Anchor physical frame."""
@@ -251,10 +398,19 @@ class WMSCoordinator:
 
     def _on_hardware_delivered(self):
         with self._lock:
-            self.docking_phase = "COMPLETE"
-            self.mission_status = "CARGO DELIVERED (CONFIRMED BY ON-BOARD SENSORS)"
-            self.target_screen_coords = None
-            self.custom_waypoint = None
+            # Reject spurious sensor triggers during transit
+            if self.docking_phase not in ["VERIFYING_ALIGNMENT", "UNLOADING"]:
+                return
+            if self.is_route_active:
+                self.docking_phase = "DWELLING"
+                self.docking_timestamp = time.time()
+                self.dwell_remaining = self.dwell_time_sec
+                self.mission_status = f"PAYLOAD CONFIRMED | DWELLING AT {self.active_station}"
+            else:
+                self.docking_phase = "COMPLETE"
+                self.mission_status = "CARGO DELIVERED (CONFIRMED BY ON-BOARD SENSORS)"
+                self.target_screen_coords = None
+                self.custom_waypoint = None
 
     def _load_bays(self) -> Dict[str, list]:
         if os.path.exists(self.config_path):

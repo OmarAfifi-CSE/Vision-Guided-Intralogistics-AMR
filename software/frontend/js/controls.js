@@ -79,7 +79,16 @@ class ControlsManager {
       }
 
       // Hotkey Actions
-      if (key === 'm') {
+      if (key === 't') {
+        const btnAbort = document.getElementById('btn-abort-tour');
+        if (btnAbort && btnAbort.style.display !== 'none') {
+          btnAbort.click();
+        } else {
+          const btnStart = document.getElementById('btn-start-tour');
+          if (btnStart) btnStart.click();
+        }
+        e.preventDefault();
+      } else if (key === 'm') {
         this.toggleMode();
         e.preventDefault();
       } else if (key === 'e') {

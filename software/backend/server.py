@@ -100,10 +100,20 @@ async def websocket_telemetry(websocket: WebSocket):
                 "anchor_locked": tracking.get("anchor_locked", False),
 
                 "active_station": wms_state.get("active_station"),
+                "has_target": wms_state.get("has_target", False),
+                "target_coords": list(wms_state.get("target_coords")) if wms_state.get("target_coords") else None,
                 "custom_waypoint": list(wms_state.get("custom_waypoint")) if wms_state.get("custom_waypoint") else None,
                 "bays": bays_dict,
                 "nav_status": wms_state.get("mission_status"),
                 "manual_mode": not wms_state.get("autonomous_mode", True),
+
+                # Multi-Stop Tour Telemetry
+                "is_route_active": wms_state.get("is_route_active", False),
+                "route_queue": wms_state.get("route_queue", []),
+                "route_index": wms_state.get("route_index", 0),
+                "dwell_remaining": wms_state.get("dwell_remaining", 0.0),
+                "dwell_total": wms_state.get("dwell_total", 5.0),
+                "docking_phase": wms_state.get("docking_phase", "IDLE"),
 
                 "sonar_dist": telem.get("dist", -1),
                 "hardware_telemetry": telem,
@@ -203,6 +213,30 @@ def api_reset_goal():
     wms.reset_goal()
     comm.send_command('S')
     return {"status": "ok"}
+
+@app.post("/api/route/start")
+async def api_route_start(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    stations = body.get("stations")
+    dwell = body.get("dwell_sec", 5.0)
+    restart = body.get("restart", False)
+    try:
+        dwell_sec = float(dwell)
+    except (ValueError, TypeError):
+        dwell_sec = 5.0
+    success = wms.start_route(stations=stations, dwell_sec=dwell_sec, restart=bool(restart))
+    return {"status": "ok" if success else "error", "route_active": wms.is_route_active}
+
+@app.post("/api/route/cancel")
+def api_route_cancel():
+    wms.cancel_route()
+    comm.send_command('S')
+    return {"status": "ok", "route_active": False}
 
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():

@@ -307,7 +307,7 @@ class ArenaCanvas {
         by = this.optimisticPositions[name][1];
       }
 
-      const isActive = (this.state.active_station === name && !this.state.custom_waypoint);
+      const isActive = (this.state.active_station === name && !this.state.custom_waypoint && this.state.has_target);
       const isHovered = (this.hoveredBay === name);
       const isDragging = (this.draggingBay === name);
 
@@ -379,8 +379,64 @@ class ArenaCanvas {
       this.ctx.fillStyle = isActive ? '#38BDF8' : '#94A3B8';
       this.ctx.fillText(bay.label || `(${bx}, ${by})`, bx, by + 12);
 
-      // Active Target Badge
-      if (isActive) {
+      // Active Target Badge / Multi-Stop Route Badge
+      if (this.state.is_route_active && this.state.route_queue) {
+        const queue = this.state.route_queue;
+        const curIdx = this.state.route_index || 0;
+        const indices = [];
+        queue.forEach((qName, i) => { if (qName === name) indices.push(i); });
+
+        if (indices.length > 0) {
+          const isCurrent = (queue[curIdx] === name);
+          const hasCompletedVisit = indices.some(i => i < curIdx);
+          const hasUpcomingVisit = indices.some(i => i > curIdx);
+
+          this.ctx.save();
+          this.ctx.beginPath();
+          this.ctx.arc(bx, by - half - 9, 8, 0, Math.PI * 2);
+          if (isCurrent) {
+            this.ctx.fillStyle = '#00F0FF';
+            this.ctx.fill();
+            this.ctx.font = '700 9px "JetBrains Mono"';
+            this.ctx.fillStyle = '#080A0F';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText(String(curIdx + 1), bx, by - half - 9);
+          } else if (hasCompletedVisit && !hasUpcomingVisit) {
+            this.ctx.fillStyle = '#10B981';
+            this.ctx.fill();
+            this.ctx.font = '700 9px "JetBrains Mono"';
+            this.ctx.fillStyle = '#080A0F';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText('✓', bx, by - half - 9);
+          } else if (hasCompletedVisit && hasUpcomingVisit) {
+            this.ctx.fillStyle = '#10B981';
+            this.ctx.strokeStyle = '#00F0FF';
+            this.ctx.lineWidth = 1.5;
+            this.ctx.fill();
+            this.ctx.stroke();
+            this.ctx.font = '700 8px "JetBrains Mono"';
+            this.ctx.fillStyle = '#080A0F';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText('✓', bx, by - half - 9);
+          } else {
+            const nextIdx = indices.find(i => i > curIdx);
+            this.ctx.fillStyle = 'rgba(16, 23, 38, 0.9)';
+            this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            this.ctx.lineWidth = 1;
+            this.ctx.fill();
+            this.ctx.stroke();
+            this.ctx.font = '600 8px "JetBrains Mono"';
+            this.ctx.fillStyle = '#94A3B8';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText(String((nextIdx !== undefined ? nextIdx : indices[0]) + 1), bx, by - half - 9);
+          }
+          this.ctx.restore();
+        }
+      } else if (isActive) {
         this.ctx.fillStyle = '#00F0FF';
         this.ctx.beginPath();
         this.ctx.arc(bx, by - half - 6, 3, 0, Math.PI * 2);
@@ -477,33 +533,123 @@ class ArenaCanvas {
     this.ctx.fillText(`ROVER-42 [${Math.round(angle)}°]`, rx, ry - 34);
   }
 
+  getBayPos(name) {
+    if (!this.state || !this.state.bays || !this.state.bays[name]) return null;
+    if (this.draggingBay === name && this.dragCurrentPos) {
+      return [this.dragCurrentPos[0], this.dragCurrentPos[1]];
+    }
+    if (this.optimisticPositions[name]) {
+      return [this.optimisticPositions[name][0], this.optimisticPositions[name][1]];
+    }
+    return [this.state.bays[name].screen_pos[0], this.state.bays[name].screen_pos[1]];
+  }
+
+  drawDwellRing(x, y, remaining, total) {
+    total = total || 5.0;
+    const progress = Math.max(0, Math.min(1, remaining / total));
+    const radius = 50;
+
+    this.ctx.save();
+
+    // Background track ring
+    this.ctx.beginPath();
+    this.ctx.arc(x, y, radius, 0, Math.PI * 2);
+    this.ctx.strokeStyle = 'rgba(245, 158, 11, 0.25)';
+    this.ctx.lineWidth = 4;
+    this.ctx.stroke();
+
+    // Progress countdown arc
+    this.ctx.beginPath();
+    const startAngle = -Math.PI / 2;
+    const endAngle = startAngle + (Math.PI * 2 * progress);
+    this.ctx.arc(x, y, radius, startAngle, endAngle);
+    this.ctx.strokeStyle = '#F59E0B';
+    this.ctx.lineWidth = 4;
+    this.ctx.lineCap = 'round';
+    this.ctx.shadowColor = '#F59E0B';
+    this.ctx.shadowBlur = 10;
+    this.ctx.stroke();
+
+    // Dwell text pill
+    this.ctx.shadowBlur = 0;
+    this.ctx.fillStyle = 'rgba(8, 10, 15, 0.9)';
+    this.ctx.strokeStyle = 'rgba(245, 158, 11, 0.6)';
+    this.ctx.lineWidth = 1;
+    this.ctx.fillRect(x - 44, y + radius + 4, 88, 18);
+    this.ctx.strokeRect(x - 44, y + radius + 4, 88, 18);
+
+    this.ctx.font = '700 9px "JetBrains Mono"';
+    this.ctx.fillStyle = '#FBBF24';
+    this.ctx.textAlign = 'center';
+    this.ctx.textBaseline = 'middle';
+    this.ctx.fillText(`DWELL: ${remaining.toFixed(1)}s`, x, y + radius + 13);
+
+    this.ctx.restore();
+  }
+
   drawTrajectory() {
     if (!this.state.rover_screen_pos) return;
-    
-    // Determine target location (respecting optimistic and dragged positions)
+    const [rx, ry] = this.state.rover_screen_pos;
+
+    // 1. If multi-stop warehouse tour is active, render full interconnected mission route
+    if (this.state.is_route_active && this.state.route_queue && this.state.route_queue.length > 0) {
+      const queue = this.state.route_queue;
+      const curIdx = this.state.route_index || 0;
+
+      this.ctx.save();
+      for (let i = 0; i < queue.length - 1; i++) {
+        const p1 = this.getBayPos(queue[i]);
+        const p2 = this.getBayPos(queue[i + 1]);
+        if (!p1 || !p2) continue;
+
+        this.ctx.beginPath();
+        this.ctx.moveTo(p1[0], p1[1]);
+        this.ctx.lineTo(p2[0], p2[1]);
+
+        if (i < curIdx) {
+          // Completed route leg
+          this.ctx.strokeStyle = 'rgba(16, 185, 129, 0.4)';
+          this.ctx.setLineDash([4, 4]);
+          this.ctx.lineWidth = 1.5;
+        } else if (i === curIdx) {
+          // Active leg between stations
+          this.ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+          this.ctx.setLineDash([6, 6]);
+          this.ctx.lineWidth = 2;
+        } else {
+          // Future pending leg
+          this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          this.ctx.setLineDash([4, 6]);
+          this.ctx.lineWidth = 1;
+        }
+        this.ctx.stroke();
+      }
+      this.ctx.restore();
+    }
+
+    // 2. Active target coordinates (Station or Custom Waypoint)
     let targetX, targetY;
     if (this.state.custom_waypoint) {
       [targetX, targetY] = this.state.custom_waypoint;
-    } else if (this.state.active_station && this.state.bays && this.state.bays[this.state.active_station]) {
-      const activeName = this.state.active_station;
-      if (this.draggingBay === activeName && this.dragCurrentPos) {
-        [targetX, targetY] = this.dragCurrentPos;
-      } else if (this.optimisticPositions[activeName]) {
-        [targetX, targetY] = this.optimisticPositions[activeName];
-      } else {
-        [targetX, targetY] = this.state.bays[activeName].screen_pos;
+    } else if (this.state.has_target && this.state.active_station && this.state.bays && this.state.bays[this.state.active_station]) {
+      const activePos = this.getBayPos(this.state.active_station);
+      if (activePos) {
+        [targetX, targetY] = activePos;
       }
-    } else {
-      return;
     }
 
-    const [rx, ry] = this.state.rover_screen_pos;
+    if (targetX === undefined || targetY === undefined) return;
 
-    // Draw Laser Vector Path
+    // 3. If in DWELLING phase at active station, draw circular animated progress ring!
+    if (this.state.docking_phase === 'DWELLING' && this.state.dwell_remaining !== undefined && this.state.dwell_remaining > 0) {
+      this.drawDwellRing(targetX, targetY, this.state.dwell_remaining, this.state.dwell_total);
+    }
+
+    // 4. Draw Laser Vector Path from Rover to current target
     this.ctx.save();
     this.ctx.setLineDash([8, 6]);
     this.ctx.lineDashOffset = -this.pulsePhase * 8;
-    this.ctx.strokeStyle = '#38BDF8';
+    this.ctx.strokeStyle = this.state.docking_phase === 'DWELLING' ? '#F59E0B' : '#38BDF8';
     this.ctx.lineWidth = 2;
 
     this.ctx.beginPath();
@@ -518,13 +664,13 @@ class ArenaCanvas {
 
     this.ctx.setLineDash([]);
     this.ctx.fillStyle = 'rgba(8, 10, 15, 0.85)';
-    this.ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+    this.ctx.strokeStyle = this.state.docking_phase === 'DWELLING' ? 'rgba(245, 158, 11, 0.6)' : 'rgba(0, 240, 255, 0.4)';
     this.ctx.lineWidth = 1;
     this.ctx.fillRect(midX - 35, midY - 12, 70, 22);
     this.ctx.strokeRect(midX - 35, midY - 12, 70, 22);
 
     this.ctx.font = '600 10px "JetBrains Mono"';
-    this.ctx.fillStyle = '#00F0FF';
+    this.ctx.fillStyle = this.state.docking_phase === 'DWELLING' ? '#FBBF24' : '#00F0FF';
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'middle';
     this.ctx.fillText(`${Math.round(distPx)} px`, midX, midY);

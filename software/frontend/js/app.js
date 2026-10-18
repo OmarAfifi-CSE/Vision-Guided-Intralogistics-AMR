@@ -134,7 +134,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (activeTargetEl) {
       if (data.custom_waypoint) {
         activeTargetEl.textContent = `Custom Waypoint (${data.custom_waypoint[0]}, ${data.custom_waypoint[1]})`;
-      } else if (data.active_station) {
+      } else if (data.has_target && data.active_station) {
         const bayObj = data.bays ? data.bays[data.active_station] : null;
         activeTargetEl.textContent = bayObj ? `${data.active_station} (${bayObj.label})` : data.active_station;
       } else {
@@ -173,6 +173,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (encREl) encREl.textContent = `${telem.enc_r || 0} ticks`;
       if (heapEl) heapEl.textContent = `${Math.round((telem.heap || 0) / 1024)} KB`;
     }
+
+    // G. Warehouse Tour / Milk-Run Telemetry
+    hydrateTourUI(data);
   }
 
   // Render or Update Bays in Sidebar
@@ -220,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const [name, bay] of Object.entries(data.bays)) {
       const el = document.getElementById(`bay-item-${name.replace(/\s+/g, '-')}`);
       if (el) {
-        const isActive = (activeStation === name && !isCustom);
+        const isActive = (activeStation === name && !isCustom && data.has_target);
         if (isActive) {
           el.classList.add('active');
           const badge = el.querySelector('.bay-status-badge');
@@ -297,7 +300,153 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 7. Graceful Shutdown on Native Window Close
+  // Hydrate Multi-Stop Warehouse Tour (Milk-Run) UI
+  let lastTourQueueJson = '';
+  function hydrateTourUI(data) {
+    const tourCard = document.getElementById('tour-card');
+    const tourBadge = document.getElementById('tour-badge');
+    const modeLabel = document.getElementById('tour-mode-label');
+    const stepCounter = document.getElementById('tour-step-counter');
+    const stepperContainer = document.getElementById('tour-stepper');
+    const countdownContainer = document.getElementById('tour-countdown-container');
+    const countdownTimer = document.getElementById('tour-countdown-timer');
+    const countdownBar = document.getElementById('tour-countdown-bar');
+    const btnStart = document.getElementById('btn-start-tour');
+    const btnAbort = document.getElementById('btn-abort-tour');
+
+    if (!tourCard || !stepperContainer) return;
+
+    const isTourActive = !!data.is_route_active;
+    const queue = data.route_queue || [];
+    const curIdx = data.route_index || 0;
+    const dwellRemaining = data.dwell_remaining || 0;
+    const dwellTotal = data.dwell_total || 5.0;
+    const isDwelling = data.docking_phase === 'DWELLING' && dwellRemaining > 0;
+
+    // Display sequence list (if route active, show active queue, else show default bays preview)
+    let displayQueue = queue;
+    if (!isTourActive || queue.length === 0) {
+      if (data.bays && Object.keys(data.bays).length > 0) {
+        displayQueue = Object.keys(data.bays);
+        if (displayQueue.length > 1) {
+          displayQueue = [...displayQueue, displayQueue[0]]; // return to dock
+        }
+      } else {
+        displayQueue = ["Loading Dock", "Inspection Dock", "Bay 1 (Electronics)", "Bay 2 (Pharma)", "Loading Dock"];
+      }
+    }
+
+    // Dynamic Stepper Pills update
+    const currentQueueJson = JSON.stringify(displayQueue) + `_${isTourActive}_${curIdx}`;
+    if (currentQueueJson !== lastTourQueueJson) {
+      lastTourQueueJson = currentQueueJson;
+      stepperContainer.innerHTML = '';
+
+      displayQueue.forEach((stName, idx) => {
+        const pill = document.createElement('div');
+        pill.className = 'tour-step-pill';
+
+        let shortName = stName;
+        if (shortName.includes('(')) {
+          shortName = shortName.split('(')[0].trim();
+        }
+
+        if (isTourActive) {
+          if (idx < curIdx) {
+            pill.classList.add('completed');
+            pill.innerHTML = `<span class="step-num">✓</span><span>${shortName}</span>`;
+          } else if (idx === curIdx) {
+            pill.classList.add('current');
+            pill.innerHTML = `<span class="step-num">${idx + 1}</span><span>${shortName}</span>`;
+          } else {
+            pill.innerHTML = `<span class="step-num">${idx + 1}</span><span>${shortName}</span>`;
+          }
+        } else {
+          pill.innerHTML = `<span class="step-num">${idx + 1}</span><span>${shortName}</span>`;
+        }
+
+        stepperContainer.appendChild(pill);
+
+        if (idx < displayQueue.length - 1) {
+          const arrow = document.createElement('span');
+          arrow.className = 'tour-step-arrow';
+          arrow.textContent = '➔';
+          stepperContainer.appendChild(arrow);
+        }
+      });
+    }
+
+    // Status & Badges
+    if (isTourActive) {
+      tourCard.classList.add('active');
+      if (tourBadge) {
+        tourBadge.textContent = isDwelling ? 'DWELLING' : 'TOUR ACTIVE';
+      }
+      if (modeLabel) {
+        modeLabel.textContent = isDwelling ? 'DOCK DWELL & ACTION' : 'EN ROUTE';
+        modeLabel.style.color = isDwelling ? '#F59E0B' : '#00F0FF';
+      }
+      if (stepCounter) {
+        stepCounter.textContent = `STOP ${curIdx + 1} OF ${queue.length}`;
+      }
+
+      if (btnStart) btnStart.style.display = 'none';
+      if (btnAbort) btnAbort.style.display = 'inline-flex';
+
+      // Live Dwell Countdown
+      if (isDwelling && countdownContainer && countdownTimer && countdownBar) {
+        countdownContainer.style.display = 'flex';
+        countdownTimer.textContent = `${dwellRemaining.toFixed(1)}s`;
+        const pct = Math.max(0, Math.min(100, (dwellRemaining / dwellTotal) * 100));
+        countdownBar.style.width = `${pct}%`;
+      } else if (countdownContainer) {
+        countdownContainer.style.display = 'none';
+      }
+    } else {
+      tourCard.classList.remove('active');
+      if (tourBadge) {
+        tourBadge.textContent = 'READY';
+      }
+      if (modeLabel) {
+        modeLabel.textContent = 'SEQUENCE READY';
+        modeLabel.style.color = '#00F0FF';
+      }
+      if (stepCounter) {
+        stepCounter.textContent = `STANDBY (${displayQueue.length} STOPS)`;
+      }
+
+      if (btnStart) btnStart.style.display = 'inline-flex';
+      if (btnAbort) btnAbort.style.display = 'none';
+      if (countdownContainer) countdownContainer.style.display = 'none';
+    }
+  }
+
+  // 7. Tour Button Event Handlers
+  const btnStartTour = document.getElementById('btn-start-tour');
+  if (btnStartTour) {
+    btnStartTour.addEventListener('click', () => {
+      fetch('/api/route/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dwell_sec: 5.0 })
+      })
+      .then(res => res.json())
+      .then(data => console.log("[WMS] Tour started:", data))
+      .catch(err => console.error("Error starting tour:", err));
+    });
+  }
+
+  const btnAbortTour = document.getElementById('btn-abort-tour');
+  if (btnAbortTour) {
+    btnAbortTour.addEventListener('click', () => {
+      fetch('/api/route/cancel', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => console.log("[WMS] Tour aborted:", data))
+        .catch(err => console.error("Error aborting tour:", err));
+    });
+  }
+
+  // 8. Graceful Shutdown on Native Window Close
   window.addEventListener('beforeunload', () => {
     try {
       navigator.sendBeacon('/api/shutdown');

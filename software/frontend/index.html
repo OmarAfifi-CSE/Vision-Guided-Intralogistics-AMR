@@ -104,6 +104,49 @@
         </div>
       </div>
 
+      <!-- Card 1.5: Multi-Stop Warehouse Tour (Milk-Run) -->
+      <div class="scada-card tour-card" id="tour-card">
+        <div class="card-header">
+          <h2 class="card-title">WAREHOUSE TOUR (MILK-RUN)</h2>
+          <span class="card-badge" id="tour-badge">MULTI-STOP</span>
+        </div>
+
+        <div class="tour-status-box" id="tour-status-box">
+          <div class="tour-meta-row">
+            <span class="tour-mode-label" id="tour-mode-label">SEQUENCE READY</span>
+            <span class="tour-step-counter" id="tour-step-counter">STANDBY (4 STOPS)</span>
+          </div>
+
+          <!-- Stepper Pills Row -->
+          <div class="tour-stepper" id="tour-stepper">
+            <!-- Dynamically populated stops -->
+          </div>
+
+          <!-- Live Dwell Countdown Progress Bar -->
+          <div class="tour-countdown-container" id="tour-countdown-container" style="display: none;">
+            <div class="tour-countdown-header">
+              <span class="countdown-label">STATION DWELL & ACTION</span>
+              <span class="countdown-timer" id="tour-countdown-timer">5.0s</span>
+            </div>
+            <div class="tour-progress-track">
+              <div class="tour-progress-fill" id="tour-countdown-bar" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tour Action Controls -->
+        <div class="tour-actions-row">
+          <button class="btn-action btn-tour-start" id="btn-start-tour">
+            <span class="btn-key">[T]</span>
+            <span class="btn-text">Start Warehouse Tour</span>
+          </button>
+          <button class="btn-action btn-tour-abort" id="btn-abort-tour" style="display: none;">
+            <span class="btn-key">[X]</span>
+            <span class="btn-text">Abort Tour</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Card 2: Sonar Obstacle Radar & Safety -->
       <div class="scada-card">
         <div class="card-header">
@@ -187,7 +230,7 @@
 
       <!-- Footer Help & Shortcuts -->
       <footer class="sidebar-footer">
-        <span>SHORTCUTS: [M] Mode &bull; [E] Eject &bull; [X] Stop &bull; [1-4] Bays &bull; [WASD] Drive</span>
+        <span>SHORTCUTS: [T] Tour &bull; [M] Mode &bull; [E] Eject &bull; [X] Stop &bull; [1-4] Bays &bull; [WASD] Drive</span>
       </footer>
 
     </aside>
