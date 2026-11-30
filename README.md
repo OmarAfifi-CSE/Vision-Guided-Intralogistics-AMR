@@ -94,7 +94,7 @@ Modern fulfillment centers, pharmaceutical hubs, and smart factories face a brut
 
 | Operational Scenario | Real-World Physical Behavior | What You Control (Underlying Invariants) |
 | :--- | :--- | :--- |
-| **Normal Bay Transit** | Rover accelerates smoothly along heading vector toward target storage bay. | Closed-loop Proportional-Derivative (PD) angular steering at 20 Hz UDP. |
+| **Normal Bay Transit** | Rover accelerates smoothly along heading vector toward target storage bay. | Closed-loop hysteresis angular steering (> 22° enter / < 12° exit) at 30 Hz UDP. |
 | **Sudden Dynamic Intrusion** | Pedestrian or rogue object enters path; rover halts dead in its tracks (<50 ms). | Hardware Layer 0 inhibitor disengages L298N H-bridge independently of master PC. |
 | **Dead-End Obstacle Encounter** | Persistent blockage triggers autonomous 180° pan-servo radar sweep to find clear corridor. | Layer 1 active sweep evaluates left vs. right spatial clearance depth. |
 | **Terminal Bay Docking** | Rover aligns with bay, halts inside 3 cm radius, and triggers servo cargo drop. | Layer 3 Euclidean threshold ($e_d < 38\text{ px}$), actuating SG90 dispenser arm 90°. |
@@ -145,7 +145,7 @@ The master station features a modern, cybernetic dark-mode SCADA interface built
 * **Digital Twin Arena HUD:** Live visual representation of the warehouse floor with grid overlay, target trajectories, docking tolerance rings, and real-time heading vectors.
 * **Drag-and-Drop Station Layout:** Operators can click and drag warehouse bays (`Loading Dock`, `Bay 1`, `Bay 2`, `Inspection Dock`) directly on the screen; new coordinates persist automatically to `bays_config.json`.
 * **Tactile Keyboard Teleoperation:** Instant manual keyboard override (`W, A, S, D, Space for Emergency Stop, E for Cargo Ejection`).
-* **Live Acoustic Radar Visualizer:** Real-time visual feedback of the ultrasonic pan-servo sweep and dynamic obstacle proximity warnings.
+* **Live Acoustic Clearance Gauge:** Real-time linear ultrasonic clearance gauge (cm) with Brooks Subsumption Layer 0/1 status readouts and obstacle proximity alerts.
 
 ---
 
@@ -171,7 +171,7 @@ The master station features a modern, cybernetic dark-mode SCADA interface built
 └─────────────────────────────────────────────────────────────────────────┼──────────────┘
                                                                           │ 
                                                                           │ Wi-Fi UDP Packets
-                                                                          │ (Port 8888 @ 20Hz)
+                                                                          │ (Port 8888 @ 30Hz)
                                                                           ▼
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                              SLAVE MOBILE ROVER (ESP32 AMR)                            │
@@ -185,7 +185,7 @@ The master station features a modern, cybernetic dark-mode SCADA interface built
 │   │   [Layer 1] SG90 Pan-Servo Sweep (180°)   ──► Dynamic Corridor Evasion         │   │
 │   │                    ▲                                                           │   │
 │   │                    │ (Overrides)                                               │   │
-│   │   [Layer 2] Incoming UDP Vectors (F/L/R)  ──► Differential PWM Drive Signals   │   │
+│   │   [Layer 2] Incoming UDP Vectors (F/B/L/R/S/P) ► Differential PWM Drive        │   │
 │   │                    ▲                                                           │   │
 │   │                    │ (Overrides)                                               │   │
 │   │   [Layer 3] Terminal Bay Arrival (ed<3cm) ──► SG90 Cargo Ejector Arm (90°)     │   │
@@ -228,11 +228,11 @@ GPIO 35               HC-SR04 Sonar Echo             Input  (via 1k/2k Voltage D
 GPIO 13               SG90 Radar Pan Servo           PWM Output (LEDC Channel 0)
 GPIO 14               SG90 Cargo Ejector Servo       PWM Output (LEDC Channel 1)
 GPIO 26               L298N IN1 (Left Motor Fwd)     PWM Output (Speed/Direction)
-GPIO 27               L298N IN2 (Left Motor Rev)     Digital Output
-GPIO 32               L298N IN3 (Right Motor Fwd)    Digital Output
+GPIO 27               L298N IN2 (Left Motor Rev)     PWM Output (Speed/Direction)
+GPIO 32               L298N IN3 (Right Motor Fwd)    PWM Output (Speed/Direction)
 GPIO 33               L298N IN4 (Right Motor Rev)    PWM Output (Speed/Direction)
-GPIO 18               Left Wheel Optical Encoder     Input (Hardware Interrupt RISING)
-GPIO 19               Right Wheel Optical Encoder    Input (Hardware Interrupt RISING)
+GPIO 18               Left Wheel Optical Encoder     Input (Hardware Interrupt FALLING)
+GPIO 19               Right Wheel Optical Encoder    Input (Hardware Interrupt FALLING)
 GND                   Common Ground Rail             Ground (ESP32 + L298N + Servos)
 ```
 
