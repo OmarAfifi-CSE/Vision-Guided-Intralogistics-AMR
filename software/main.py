@@ -1,6 +1,6 @@
 """
-Cyber-AMR Autonomous Intralogistics Supervisory Station
-======================================================
+Vision-Guided-Intralogistics-AMR Supervisory Station
+====================================================
 Master Entrypoint: Launches FastAPI + Uvicorn server and automatically opens
 the station as a Native Desktop Application (App-Mode Window).
 
@@ -36,7 +36,7 @@ import uvicorn
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CAM_CONFIG_PATH = os.path.join(BASE_DIR, "camera_config.txt")
 HOST = "127.0.0.1"
-PORT = int(os.environ.get("CYBER_AMR_PORT", "8000"))
+PORT = int(os.environ.get("AMR_PORT", "8000"))
 
 
 def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
@@ -70,7 +70,7 @@ def launch_desktop_window(url: str = f"http://{HOST}:{PORT}"):
     """
     _wait_for_server(url)
 
-    user_data_dir = os.path.join(tempfile.gettempdir(), "cyber_amr_desktop_profile")
+    user_data_dir = os.path.join(tempfile.gettempdir(), "vision_amr_desktop_profile")
     os.makedirs(user_data_dir, exist_ok=True)
 
     candidates = [
@@ -89,7 +89,7 @@ def launch_desktop_window(url: str = f"http://{HOST}:{PORT}"):
 
     for exe in candidates:
         if exe and os.path.isfile(exe):
-            print(f"\n[CYBER-AMR] Launching Native Desktop App Window ({os.path.basename(exe)}) ...")
+            print(f"\n[VISION-AMR] Launching Native Desktop App Window ({os.path.basename(exe)}) ...")
             try:
                 proc = subprocess.Popen([
                     exe,
@@ -103,16 +103,16 @@ def launch_desktop_window(url: str = f"http://{HOST}:{PORT}"):
                 ])
 
                 proc.wait()
-                print("\n[CYBER-AMR] Desktop window closed by operator.")
-                print("[CYBER-AMR] Stopping rover and shutting down backend cleanly...")
+                print("\n[VISION-AMR] Desktop window closed by operator.")
+                print("[VISION-AMR] Stopping rover and shutting down backend cleanly...")
                 _request_clean_shutdown(url)
                 time.sleep(0.35)
                 os._exit(0)
             except Exception as e:
-                print(f"[CYBER-AMR] App-mode launch warning: {e}")
+                print(f"[VISION-AMR] App-mode launch warning: {e}")
 
     # Fallback if no Chromium browser found
-    print(f"\n[CYBER-AMR] Opening SCADA console in default browser at {url} ...")
+    print(f"\n[VISION-AMR] Opening SCADA console in default browser at {url} ...")
     webbrowser.open(url)
 
 
@@ -123,13 +123,13 @@ def main():
         try:
             with open(CAM_CONFIG_PATH, "w", encoding="utf-8") as f:
                 f.write(arg_src)
-            print(f"[CYBER-AMR] Configured camera source: {arg_src}")
+            print(f"[VISION-AMR] Configured camera source: {arg_src}")
         except Exception as e:
-            print(f"[CYBER-AMR] Could not save camera config: {e}")
+            print(f"[VISION-AMR] Could not save camera config: {e}")
 
     url = f"http://{HOST}:{PORT}"
     print("=" * 72)
-    print("  CYBER-AMR | AUTONOMOUS INTRALOGISTICS SUPERVISORY STATION")
+    print("  VISION-GUIDED-INTRALOGISTICS-AMR | SUPERVISORY STATION")
     print("  Clean Architecture SCADA Operations Console")
     print("=" * 72)
     print(f"  [>] Operations Console URL: {url}")
@@ -138,7 +138,7 @@ def main():
     print("  [>] Window 'X' button or Ctrl+C terminates server cleanly.")
     print("=" * 72)
 
-    if os.environ.get("CYBER_AMR_NO_BROWSER", "").lower() not in ("1", "true", "yes"):
+    if os.environ.get("AMR_NO_BROWSER", "").lower() not in ("1", "true", "yes"):
         threading.Thread(target=launch_desktop_window, args=(url,), daemon=True).start()
 
     uvicorn.run("backend.server:app", host=HOST, port=PORT, log_level="info")

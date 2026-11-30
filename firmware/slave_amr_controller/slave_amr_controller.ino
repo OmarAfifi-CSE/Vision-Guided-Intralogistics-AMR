@@ -1,7 +1,7 @@
 // ==============================================================================
-// Project: Cyber-AMR (Distributed Vision-Guided Autonomous Mobile Robot)
+// Project: Vision-Guided-Intralogistics-AMR (Distributed Autonomous Mobile Robot)
 // Course:  CSE435 - Robotics (Elective 4) | Dr. Elshaimaa Nabil Nada
-// Team:    Cyber-AMR Team
+// Team:    Vision-Guided-Intralogistics-AMR Team
 // Platform: ESP32 DevKit V1 (240 MHz Dual-Core | Wi-Fi UDP Low-Latency IoT)
 // File:    slave_amr_controller.ino
 // Architecture: Fully Non-Blocking Subsumption State Machine with Hardware Watchdog
@@ -21,11 +21,11 @@
 // --- Wi-Fi Network Credentials ---
 // Default Mode: Standalone Access Point (No router, hotspot, or internet needed)
 const bool CREATE_OWN_AP  = true;
-const char* AP_SSID       = "Cyber-AMR-Rover";
+const char* AP_SSID       = "Vision-AMR-Rover";
 const char* AP_PASSWORD   = "12345678";
 
 // Optional Station Mode (Hotspot fallback if CREATE_OWN_AP == false)
-const char* WIFI_SSID     = "Cyber_AMR_Hotspot";
+const char* WIFI_SSID     = "Vision_AMR_Hotspot";
 const char* WIFI_PASSWORD = "robotics_password";
 
 // --- UDP Network Telemetry & Port Binding ---
@@ -340,7 +340,7 @@ void setup() {
   currentState           = STATE_STANDBY;
   obstacleAvoidanceArmed = false;
 
-  Serial.println("[SYSTEM] Cyber-AMR Industrial Firmware Online!");
+  Serial.println("[SYSTEM] Vision-Guided-Intralogistics-AMR Firmware Online!");
 }
 
 // ==============================================================================

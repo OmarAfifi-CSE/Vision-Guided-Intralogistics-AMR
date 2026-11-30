@@ -1,7 +1,7 @@
 """
 ==============================================================================
 Module:  RobotComm (ESP32 Wi-Fi UDP Telemetry & Command Engine)
-Project: Cyber-AMR | Distributed Autonomous Intralogistics
+Project: Vision-Guided-Intralogistics-AMR | Distributed Autonomous Intralogistics
 Role:    Thread-safe non-blocking communication interface to ESP32 Rover
 ==============================================================================
 """
@@ -13,8 +13,8 @@ import time
 import threading
 from typing import Dict, Any, Callable, Optional
 
-ESP32_DEFAULT_IP   = os.environ.get("CYBER_AMR_ESP32_IP", "192.168.4.1")
-ESP32_DEFAULT_PORT = int(os.environ.get("CYBER_AMR_ESP32_PORT", "8888"))
+ESP32_DEFAULT_IP   = os.environ.get("AMR_ESP32_IP", "192.168.4.1")
+ESP32_DEFAULT_PORT = int(os.environ.get("AMR_ESP32_PORT", "8888"))
 
 VALID_COMMANDS = frozenset({"F", "B", "L", "R", "S", "D", "P"})
 TELEMETRY_TIMEOUT_SEC = 1.5

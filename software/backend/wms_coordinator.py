@@ -1,7 +1,7 @@
 """
 ==============================================================================
 Module:  WMSCoordinator (Fleet Intralogistics & Closed-Loop Vector Controller)
-Project: Cyber-AMR | Distributed Autonomous Intralogistics
+Project: Vision-Guided-Intralogistics-AMR | Distributed Autonomous Intralogistics
 Role:    Coordinates stations, missions, FSM, and sends vector navigation commands
 ==============================================================================
 """

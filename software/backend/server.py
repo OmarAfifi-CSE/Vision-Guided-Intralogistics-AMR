@@ -1,6 +1,6 @@
 """
-Cyber-AMR WMS Supervisory Station - FastAPI Application Server
-=============================================================
+Vision-Guided-Intralogistics-AMR Supervisory Station - FastAPI Application Server
+=================================================================================
 Clean Architecture API Gateway, WebSockets Telemetry & Static Web Asset Host
 """
 
@@ -77,15 +77,15 @@ async def lifespan(_app: FastAPI):
     comm.start()
     vision.start()
     wms.start()
-    print("[SERVER] Cyber-AMR Core Robotics Engines Initialized.")
+    print("[SERVER] Vision-Guided-Intralogistics-AMR Core Robotics Engines Initialized.")
     try:
         yield
     finally:
         stop_all_services()
-        print("[SERVER] Cyber-AMR Closed Cleanly.")
+        print("[SERVER] Vision-Guided-Intralogistics-AMR Closed Cleanly.")
 
 
-app = FastAPI(title="Cyber-AMR WMS Supervisory Station", lifespan=lifespan)
+app = FastAPI(title="Vision-Guided-Intralogistics-AMR Supervisory Station", lifespan=lifespan)
 
 
 @app.get("/api/health")

@@ -1,6 +1,6 @@
 /**
  * ==============================================================================
- * CYBER-AMR ARENA CANVAS CONTROLLER
+ * VISION-GUIDED-INTRALOGISTICS-AMR ARENA CANVAS CONTROLLER
  * High-precision HTML5 Optical HUD & Interactive Warehouse Floor Map
  * ==============================================================================
  */

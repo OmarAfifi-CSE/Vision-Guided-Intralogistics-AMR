@@ -1,7 +1,7 @@
 """
 ==============================================================================
 Module:  VisionEngine (ArUco Optical Tracking & Ground Anchor World Lock)
-Project: Cyber-AMR | Distributed Autonomous Intralogistics
+Project: Vision-Guided-Intralogistics-AMR | Distributed Autonomous Intralogistics
 Role:    Processes video frames, tracks Rover 42 and Anchor 0, generates MJPEG
 ==============================================================================
 """

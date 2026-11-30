@@ -1,5 +1,5 @@
 """
-Comprehensive Unit & Integration Regression Suite for Cyber-AMR
+Comprehensive Unit & Integration Regression Suite for Vision-Guided-Intralogistics-AMR
 Covers:
   - RobotComm UDP binding, command validation, telemetry & ACK parsing
   - VisionEngine coordinate transform round-trips, thread-safety & synthetic mode
@@ -388,7 +388,7 @@ class TestFastAPIGateway(unittest.TestCase):
                     # Root HTML served cleanly
                     r_home = client.get("/")
                     self.assertEqual(r_home.status_code, 200)
-                    self.assertIn("Cyber-AMR Operations Console", r_home.text)
+                    self.assertIn("Vision-Guided Intralogistics AMR", r_home.text)
             finally:
                 srv.wms.config_path = orig_cfg
                 srv.wms.bays = orig_bays

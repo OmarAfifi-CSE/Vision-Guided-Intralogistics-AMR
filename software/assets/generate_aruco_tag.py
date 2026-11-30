@@ -1,9 +1,9 @@
 """
 Utility Script: Generates printable ArUco Fiducial Markers
-- ID 42: Rover Dorsal Tracking Tag (Cyber-AMR Chassis)
+- ID 42: Rover Dorsal Tracking Tag (Vision-Guided-Intralogistics-AMR Chassis)
 - ID 0:  Ground Anchor Origin Tag (Warehouse Floor World Origin)
 - Combined Sheet: Side-by-Side sheet with NO outer borders - cut down the center only!
-Project: Cyber-AMR | CSE435 - Robotics
+Project: Vision-Guided-Intralogistics-AMR | CSE435 - Robotics
 """
 
 import cv2

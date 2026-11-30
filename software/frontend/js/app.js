@@ -1,6 +1,6 @@
 /**
  * ==============================================================================
- * CYBER-AMR WMS SUPERVISORY STATION - MAIN CLIENT APPLICATION
+ * VISION-GUIDED-INTRALOGISTICS-AMR SUPERVISORY STATION - MAIN CLIENT APPLICATION
  * High-frequency WebSocket Client, Honest Hardware Hydration & Safe DOM Sync
  * ==============================================================================
  */
@@ -109,7 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
         arenaCanvas.updateState(data);
         hydrateDashboard(data);
       } catch (err) {
-        console.error('[Cyber-AMR WS] Telemetry parse error:', err);
+        console.error('[Vision-AMR WS] Telemetry parse error:', err);
       }
     };
 

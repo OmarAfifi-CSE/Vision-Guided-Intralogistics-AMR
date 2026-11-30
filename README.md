@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🤖 CYBER-AMR
+# 🤖 Vision-Guided-Intralogistics-AMR
 ### *Distributed Vision-Guided Autonomous Mobile Robot for Smart Intralogistics*
 
 [![Python](https://img.shields.io/badge/Python-3.9_|_3.10_|_3.11_|_3.12_|_3.13-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
@@ -23,7 +23,7 @@
 
 <br/>
 
-**Cyber-AMR** is an enterprise-grade, distributed cyber-physical Autonomous Mobile Robot (AMR) platform engineered to disrupt industrial warehouse intralogistics. By decoupling heavy global spatial perception to an economical overhead *"Eye-in-the-Sky"* camera while retaining deterministic, low-level reflexive safety directly on an agile differential-drive ESP32 rover, **Cyber-AMR** delivers sub-3cm docking precision, active radar obstacle evasion, and automated multi-bay cargo dispatch at **a fraction of the capital expenditure** of traditional industrial LiDAR/Jetson platforms.
+**Vision-Guided-Intralogistics-AMR** is a distributed cyber-physical Autonomous Mobile Robot (AMR) platform engineered for agile industrial warehouse intralogistics. By decoupling heavy global spatial perception to an economical overhead *"Eye-in-the-Sky"* camera while retaining deterministic, low-level reflexive safety directly on an agile differential-drive ESP32 rover, **Vision-Guided-Intralogistics-AMR** delivers sub-3cm docking precision, active radar obstacle evasion, and automated multi-bay cargo dispatch at **a fraction of the capital expenditure** of traditional industrial LiDAR/Jetson platforms.
 
 ---
 
@@ -31,7 +31,7 @@
 
 ## 📑 Table of Contents
 
-- [🌟 Architectural Vision: Why Cyber-AMR?](#-architectural-vision-why-cyber-amr)
+- [🌟 Architectural Vision: Why Vision-Guided-Intralogistics-AMR?](#-architectural-vision-why-vision-guided-intralogistics-amr)
 - [⚖️ Problem vs. Solution: The Industrial Contrast Matrix](#️-problem-vs-solution-the-industrial-contrast-matrix)
 - [🏛️ Core Engineering Pillars](#️-core-engineering-pillars)
 - [📊 Interactive SCADA Operations Dashboard](#-interactive-scada-operations-dashboard)
@@ -43,13 +43,13 @@
 
 ---
 
-## 🌟 Architectural Vision: Why Cyber-AMR?
+## 🌟 Architectural Vision: Why Vision-Guided-Intralogistics-AMR?
 
 Modern fulfillment centers, pharmaceutical hubs, and smart factories face a brutal technological tradeoff:
 1. **Traditional AGVs (Automated Guided Vehicles):** Inexpensive but chained to magnetic floor tape or painted tracks. Reconfiguring factory floor bays requires destructive re-taping and catastrophic downtime.
 2. **High-End Commercial AMRs:** Completely tape-free, but require massive capital expenditure per unit due to multi-layer LiDAR scanners, industrial IMUs, and power-hungry GPU compute modules (e.g., NVIDIA Jetson Orin), creating a barrier for small-to-medium enterprises (SMEs) and research labs.
 
-**The Cyber-AMR Breakthrough:** We prove that high-performance, tape-free intralogistics can be achieved through **Asymmetric Edge-Cloud Distributed Robotics**:
+**The Vision-Guided-Intralogistics-AMR Breakthrough:** We prove that high-performance, tape-free intralogistics can be achieved through **Asymmetric Edge-Cloud Distributed Robotics**:
 * **The Global Brain (Master Node):** A single standard overhead camera running Python and OpenCV tracks the entire arena, resolving metric coordinates $(X, Y, \theta)$ via ArUco fiducials at 30 FPS.
 * **The Agile Reflex (Slave Agent):** An accessible ESP32 microcontroller manages differential motor PWM, executes interrupt-driven optical encoder odometry, and enforces **Rodney Brooks' Subsumption Architecture** to guarantee instant, collision-free reflex braking even during severe Wi-Fi packet drops.
 
@@ -75,7 +75,7 @@ Modern fulfillment centers, pharmaceutical hubs, and smart factories face a brut
 </td>
 <td width="50%" valign="top">
 
-### ✅ The Cyber-AMR Solution (Architectural Antidotes)
+### ✅ The Vision-Guided-Intralogistics-AMR Solution (Architectural Antidotes)
 
 * **Tape-Free Optical Planar Homography:**  
   Decouples spatial mapping to an elevated camera. Redefining warehouse storage bays is done in seconds via interactive web drag-and-drop.
@@ -128,17 +128,17 @@ Firmware on the ESP32 implements four prioritized, non-blocking competence layer
 Incremental slotted optical disk encoders on both drive wheels trigger hardware interrupts (`attachInterrupt`) on ESP32 GPIOs 18 and 19. This provides continuous dead-reckoning displacement feedback to maintain velocity consistency between camera frames.
 
 ### 4. Standalone Private IoT Bubble
-The rover's ESP32 broadcasts its own independent Wi-Fi Access Point (**`Cyber-AMR-Rover`**), ensuring zero dependency on external routers, hotspots, or internet infrastructure during field operations.
+The rover's ESP32 broadcasts its own independent Wi-Fi Access Point (**`Vision-AMR-Rover`**), ensuring zero dependency on external routers, hotspots, or internet infrastructure during field operations.
 
 ---
 
 ## 📊 Interactive SCADA Operations Dashboard
 
-The master station features a modern, cybernetic dark-mode SCADA interface built with FastAPI, WebSockets (30 Hz streaming), and an interactive HTML5 Canvas HUD:
+The master station features an industrial dark-mode SCADA console built with FastAPI, WebSockets (30 Hz streaming), and an interactive HTML5 Canvas HUD:
 
 <div align="center">
-  <img src="software/assets/cyber_amr_scada_dashboard.png" alt="Cyber-AMR SCADA Dashboard" width="920"/>
-  <p><i>Figure 1: Full Cyber-AMR SCADA Station — Real-time ArUco pose tracking, digital twin canvas, live Sonar radar HUD, and drag-and-drop bay dispatch.</i></p>
+  <img src="software/assets/scada_operations_console.png" alt="Vision-Guided-Intralogistics-AMR SCADA Operations Console" width="920"/>
+  <p><i>Figure 1: Vision-Guided-Intralogistics-AMR SCADA Console — Real-time ArUco pose tracking, digital twin canvas, live ultrasonic clearance telemetry, and drag-and-drop bay dispatch.</i></p>
 </div>
 
 ### Key Dashboard Capabilities:
@@ -243,7 +243,7 @@ GND                   Common Ground Rail             Ground (ESP32 + L298N + Ser
 
 ## 🔬 Robotics Theory & Core Principles
 
-| Scientific Principle | Theoretical Foundation | Physical Implementation in Cyber-AMR |
+| Scientific Principle | Theoretical Foundation | Physical Implementation in Vision-Guided-Intralogistics-AMR |
 | :--- | :--- | :--- |
 | **Non-Holonomic Kinematics** | Differential Drive Kinematics ($v, \omega$) | Kinematic translation from planar heading error to differential left/right PWM motor duty cycles. |
 | **Distributed Asymmetric Computing** | Master-Slave Edge Partitioning | Heavy image homography & path calculation isolated on PC; time-critical reflex loops locked on bare-metal MCU. |
@@ -268,7 +268,7 @@ GND                   Common Ground Rail             Ground (ESP32 + L298N + Ser
 2. Select Board: **`ESP32 Dev Module`** and choose your target USB COM port.
 3. Click **Upload**.
 4. Once flashed, the ESP32 automatically broadcasts its private Wi-Fi network:
-   * **SSID:** `Cyber-AMR-Rover`
+   * **SSID:** `Vision-AMR-Rover`
    * **Password:** `12345678`
 
 ---
@@ -291,7 +291,7 @@ Make **one scissors cut down the middle**:
 ---
 
 ### Step 3: Launch the Master Station
-1. Connect your laptop's Wi-Fi to **`Cyber-AMR-Rover`** (Password: `12345678`).
+1. Connect your laptop's Wi-Fi to **`Vision-AMR-Rover`** (Password: `12345678`).
 2. Open a terminal in `software/` and install dependencies:
    ```bash
    pip install -r requirements.txt
@@ -311,7 +311,7 @@ Make **one scissors cut down the middle**:
 
 Contributions, issue reports, and feature proposals are welcome! Feel free to fork the repository, submit pull requests, or open discussions regarding multi-agent AMR fleet extensions, custom SLAM integrations, or industrial SCADA modules.
 
-Developed and maintained with precision by the **Cyber-AMR Core Team**.
+Developed and maintained with precision by the **Vision-Guided-Intralogistics-AMR Core Team**.
 
 <div align="center">
 <sub>Licensed under the MIT License. Built with precision, mathematical rigor, and passion for autonomous robotics.</sub>
