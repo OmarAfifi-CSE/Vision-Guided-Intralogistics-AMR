@@ -5,7 +5,7 @@ Master Entrypoint: Launches FastAPI + Uvicorn server and automatically opens
 the station as a Native Desktop Application (App-Mode Window).
 
 Features:
-  - Isolated Chromium Process: Clicking 'X' immediately terminates both window and server
+  - Isolated Chromium Process: Clicking 'X' cleanly halts rover, releases camera, and stops server
   - Zero Browser Chrome (No URL bar, no tabs, native SCADA geometry)
   - Silent OpenCV logging (zero FFmpeg error spam)
 
@@ -25,25 +25,52 @@ os.environ["OPENCV_VIDEOIO_DEBUG"] = "0"
 
 import time
 import shutil
+import tempfile
 import subprocess
 import webbrowser
 import threading
+import urllib.request
+import urllib.error
 import uvicorn
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CAM_CONFIG_PATH = os.path.join(BASE_DIR, "camera_config.txt")
+HOST = "127.0.0.1"
+PORT = int(os.environ.get("CYBER_AMR_PORT", "8000"))
 
-def launch_desktop_window(url: str = "http://127.0.0.1:8000"):
+
+def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
+    deadline = time.time() + timeout_sec
+    health_url = f"{base_url}/api/health"
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(health_url, timeout=0.5) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.15)
+    return False
+
+
+def _request_clean_shutdown(base_url: str):
+    try:
+        req = urllib.request.Request(f"{base_url}/api/shutdown", method="POST", data=b"")
+        with urllib.request.urlopen(req, timeout=3.0):
+            pass
+    except Exception:
+        pass
+
+
+def launch_desktop_window(url: str = f"http://{HOST}:{PORT}"):
     """
     Launches a dedicated native desktop application window with zero browser
     chrome (no URL bar, no tabs, standalone window geometry).
-    Monitors process: When the user clicks the 'X' button, cleanly terminates Python!
+    Monitors process: When the user clicks the 'X' button, cleanly halts the rover
+    and terminates the backend server.
     """
-    time.sleep(1.2)
+    _wait_for_server(url)
 
-    # Isolated temporary profile directory ensures Edge/Chrome spawns a dedicated process
-    temp_root = os.environ.get("TEMP", os.environ.get("TMP", "C:\\Temp"))
-    user_data_dir = os.path.join(temp_root, "cyber_amr_desktop_profile")
+    user_data_dir = os.path.join(tempfile.gettempdir(), "cyber_amr_desktop_profile")
     os.makedirs(user_data_dir, exist_ok=True)
 
     candidates = [
@@ -51,8 +78,13 @@ def launch_desktop_window(url: str = "http://127.0.0.1:8000"):
         os.path.expandvars(r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"),
         os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
         os.path.expandvars(r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"),
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
         shutil.which("msedge"),
-        shutil.which("chrome")
+        shutil.which("google-chrome"),
+        shutil.which("chromium"),
+        shutil.which("chromium-browser"),
+        shutil.which("chrome"),
     ]
 
     for exe in candidates:
@@ -66,49 +98,51 @@ def launch_desktop_window(url: str = "http://127.0.0.1:8000"):
                     "--no-first-run",
                     "--no-default-browser-check",
                     "--disable-sync",
-                    "--window-size=1480,880",
+                    "--window-size=1440,900",
                     "--window-position=60,40"
                 ])
 
-                # Block until user closes the window with the 'X' button
                 proc.wait()
-                print("\n[CYBER-AMR] Desktop window closed by user ('X' button clicked).")
-                print("[CYBER-AMR] Shutting down backend server cleanly...")
-                time.sleep(0.2)
+                print("\n[CYBER-AMR] Desktop window closed by operator.")
+                print("[CYBER-AMR] Stopping rover and shutting down backend cleanly...")
+                _request_clean_shutdown(url)
+                time.sleep(0.35)
                 os._exit(0)
             except Exception as e:
                 print(f"[CYBER-AMR] App-mode launch warning: {e}")
 
     # Fallback if no Chromium browser found
-    print(f"\n[CYBER-AMR] Opening modern SCADA dashboard at {url} ...")
+    print(f"\n[CYBER-AMR] Opening SCADA console in default browser at {url} ...")
     webbrowser.open(url)
+
 
 def main():
     # Handle camera source passed via CLI
     if len(sys.argv) > 1:
         arg_src = sys.argv[1].strip()
         try:
-            with open(CAM_CONFIG_PATH, "w") as f:
+            with open(CAM_CONFIG_PATH, "w", encoding="utf-8") as f:
                 f.write(arg_src)
             print(f"[CYBER-AMR] Configured camera source: {arg_src}")
         except Exception as e:
             print(f"[CYBER-AMR] Could not save camera config: {e}")
 
+    url = f"http://{HOST}:{PORT}"
     print("=" * 72)
     print("  CYBER-AMR | AUTONOMOUS INTRALOGISTICS SUPERVISORY STATION")
-    print("  High-Performance Clean Architecture SCADA Desktop Station")
+    print("  Clean Architecture SCADA Operations Console")
     print("=" * 72)
-    print("  [>] Desktop App Gateway starting on: http://127.0.0.1:8000")
+    print(f"  [>] Operations Console URL: {url}")
     print("  [>] Background ArUco Vision Engine: Active")
     print("  [>] ESP32 UDP Telemetry Gateway (Port 8888): Active")
     print("  [>] Window 'X' button or Ctrl+C terminates server cleanly.")
     print("=" * 72)
 
-    # Launch desktop application window in background thread
-    threading.Thread(target=launch_desktop_window, daemon=True).start()
+    if os.environ.get("CYBER_AMR_NO_BROWSER", "").lower() not in ("1", "true", "yes"):
+        threading.Thread(target=launch_desktop_window, args=(url,), daemon=True).start()
 
-    # Run Uvicorn backend server
-    uvicorn.run("backend.server:app", host="127.0.0.1", port=8000, log_level="info")
+    uvicorn.run("backend.server:app", host=HOST, port=PORT, log_level="info")
+
 
 if __name__ == "__main__":
     main()

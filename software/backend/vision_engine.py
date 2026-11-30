@@ -7,9 +7,8 @@ Role:    Processes video frames, tracks Rover 42 and Anchor 0, generates MJPEG
 """
 
 import os
-import sys
 
-# Suppress FFmpeg C-level log spam completely
+# Suppress FFmpeg C-level log spam completely before OpenCV import
 os.environ["OPENCV_FFMPEG_LOGLEVEL"] = "-8"
 os.environ["OPENCV_LOG_LEVEL"] = "OFF"
 os.environ["OPENCV_VIDEOIO_DEBUG"] = "0"
@@ -25,32 +24,45 @@ from typing import Dict, Any, Optional, Tuple
 
 ROVER_MARKER_ID  = 42
 GROUND_ANCHOR_ID = 0
+ANCHOR_TIMEOUT_SEC = 3.0
+
 
 def is_source_reachable(source: Any) -> bool:
     """Non-blocking TCP socket check for network camera to avoid FFmpeg -138 error spam."""
     if isinstance(source, int):
         return True
-    if not isinstance(source, str) or not source.startswith("http"):
+    if not isinstance(source, str):
+        return False
+    lowered = source.strip().lower()
+    if not lowered.startswith(("http://", "https://", "rtsp://")):
         return True
+    s: Optional[socket.socket] = None
     try:
         p = urlparse(source)
         host = p.hostname
-        port = p.port or 80
+        default_port = 443 if lowered.startswith("https://") else (554 if lowered.startswith("rtsp://") else 80)
+        port = p.port or default_port
         if not host:
-            return True
+            return False
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         s.settimeout(0.25)
         res = s.connect_ex((host, port))
-        s.close()
         return res == 0
-    except Exception:
+    except OSError:
         return False
+    finally:
+        if s is not None:
+            try:
+                s.close()
+            except OSError:
+                pass
+
 
 class VisionEngine:
     def __init__(self, source: Any = 0, arena_w: int = 960, arena_h: int = 640):
         self.source = source
-        self.arena_w = arena_w
-        self.arena_h = arena_h
+        self.arena_w = int(arena_w)
+        self.arena_h = int(arena_h)
 
         # Silence internal OpenCV logger
         try:
@@ -58,7 +70,7 @@ class VisionEngine:
         except Exception:
             pass
 
-        # ArUco Detector Setup
+        # ArUco Detector Setup (Modern OpenCV 4.7+ with legacy fallback)
         try:
             self.aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_6X6_250)
             self.aruco_params = cv2.aruco.DetectorParameters()
@@ -67,7 +79,13 @@ class VisionEngine:
         except AttributeError:
             self.aruco_dict = cv2.aruco.Dictionary_get(cv2.aruco.DICT_6X6_250)
             self.aruco_params = cv2.aruco.DetectorParameters_create()
+            self.detector = None
             self.legacy_aruco = True
+
+        # Pre-build crisp graphite simulator backdrop once (avoids redundant 30 Hz CPU encoding)
+        self._synthetic_frame = self._build_synthetic_backdrop()
+        ok, buf = cv2.imencode(".jpg", self._synthetic_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+        self._synthetic_jpeg: Optional[bytes] = buf.tobytes() if ok else None
 
         # Check camera reachability before attempting VideoCapture
         if not is_source_reachable(self.source):
@@ -83,6 +101,11 @@ class VisionEngine:
                 self.synthetic_mode = True
 
         if self.synthetic_mode and self.cap is not None:
+            try:
+                self.cap.release()
+            except Exception:
+                pass
+            self.cap = None
             print(f"[VISION] Camera source '{self.source}' not ready. Initializing Arena Simulator.")
 
         self._lock = threading.Lock()
@@ -90,12 +113,36 @@ class VisionEngine:
         self._thread: Optional[threading.Thread] = None
 
         # State outputs
-        self.latest_raw_frame: Optional[np.ndarray] = None
-        self.latest_jpeg_bytes: Optional[bytes] = None
+        self.latest_raw_frame: Optional[np.ndarray] = self._synthetic_frame
+        self.latest_jpeg_bytes: Optional[bytes] = self._synthetic_jpeg
 
         self.rover_pose: Optional[Dict[str, Any]] = None      # {"x": int, "y": int, "yaw": float}
         self.anchor_pose: Optional[Dict[str, Any]] = None     # {"x": int, "y": int, "yaw": float, "last_seen": float}
         self.anchor_locked: bool = False
+
+    @property
+    def is_running(self) -> bool:
+        return self._running
+
+    def _build_synthetic_backdrop(self) -> np.ndarray:
+        """Generates a clean technical coordinate grid for offline simulator mode."""
+        # Stepped graphite matching Console --color-paper-3 (BGR: 24, 21, 19)
+        frame = np.full((self.arena_h, self.arena_w, 3), (24, 21, 19), dtype=np.uint8)
+        minor_color = (34, 31, 29)
+        major_color = (46, 42, 39)
+
+        for gx in range(0, self.arena_w, 40):
+            col = major_color if (gx % 160 == 0) else minor_color
+            cv2.line(frame, (gx, 0), (gx, self.arena_h), col, 1)
+        for gy in range(0, self.arena_h, 40):
+            col = major_color if (gy % 160 == 0) else minor_color
+            cv2.line(frame, (0, gy), (self.arena_w, gy), col, 1)
+
+        # Center alignment reticle ticks
+        cx, cy = self.arena_w // 2, self.arena_h // 2
+        cv2.line(frame, (cx - 14, cy), (cx + 14, cy), (70, 66, 62), 1)
+        cv2.line(frame, (cx, cy - 14), (cx, cy + 14), (70, 66, 62), 1)
+        return frame
 
     def start(self):
         """Starts background frame grabber and optical detector thread."""
@@ -109,20 +156,28 @@ class VisionEngine:
         """Releases video capture and terminates thread."""
         self._running = False
         if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=0.5)
+            self._thread.join(timeout=1.0)
         if self.cap and self.cap.isOpened():
             try:
                 self.cap.release()
             except Exception:
                 pass
+        self.cap = None
+
+    def get_latest_jpeg(self) -> Optional[bytes]:
+        """Returns the latest encoded MJPEG frame bytes safely."""
+        with self._lock:
+            return self.latest_jpeg_bytes
 
     def screen_to_world(self, screen_x: int, screen_y: int) -> Optional[Tuple[float, float]]:
         """Converts screen pixel (x, y) into Anchor 0 physical world coordinates."""
-        if not self.anchor_locked or not self.anchor_pose:
-            return None
-        ax = self.anchor_pose["x"]
-        ay = self.anchor_pose["y"]
-        yaw = self.anchor_pose["yaw"]
+        with self._lock:
+            if not self.anchor_locked or not self.anchor_pose:
+                return None
+            ax = self.anchor_pose["x"]
+            ay = self.anchor_pose["y"]
+            yaw = self.anchor_pose["yaw"]
+
         dx = screen_x - ax
         dy = screen_y - ay
         cos_a = math.cos(-yaw)
@@ -131,24 +186,31 @@ class VisionEngine:
 
     def world_to_screen(self, world_x: float, world_y: float) -> Optional[Tuple[int, int]]:
         """Converts Anchor 0 physical world coordinate back to current screen pixel."""
-        if not self.anchor_locked or not self.anchor_pose:
-            return None
-        ax = self.anchor_pose["x"]
-        ay = self.anchor_pose["y"]
-        yaw = self.anchor_pose["yaw"]
+        with self._lock:
+            if not self.anchor_locked or not self.anchor_pose:
+                return None
+            ax = self.anchor_pose["x"]
+            ay = self.anchor_pose["y"]
+            yaw = self.anchor_pose["yaw"]
+
         cos_a = math.cos(yaw)
         sin_a = math.sin(yaw)
-        sx = int(ax + world_x * cos_a - world_y * sin_a)
-        sy = int(ay + world_x * sin_a + world_y * cos_a)
-        return (max(10, min(sx, self.arena_w - 10)), max(10, min(sy, self.arena_h - 10)))
+        sx = int(round(ax + world_x * cos_a - world_y * sin_a))
+        sy = int(round(ay + world_x * sin_a + world_y * cos_a))
+        return (
+            max(20, min(sx, self.arena_w - 20)),
+            max(20, min(sy, self.arena_h - 20)),
+        )
 
     def get_tracking_state(self) -> Dict[str, Any]:
-        """Returns JSON-serializable tracking payload for WebSocket client."""
+        """Returns JSON-serializable tracking payload snapshot for WebSocket clients."""
         with self._lock:
             return {
-                "rover": self.rover_pose,
-                "anchor": self.anchor_pose,
+                "rover": self.rover_pose.copy() if self.rover_pose else None,
+                "anchor": self.anchor_pose.copy() if self.anchor_pose else None,
                 "anchor_locked": self.anchor_locked,
+                "synthetic_mode": self.synthetic_mode,
+                "camera_source": str(self.source),
                 "arena_w": self.arena_w,
                 "arena_h": self.arena_h
             }
@@ -162,8 +224,9 @@ class VisionEngine:
 
             if self.synthetic_mode:
                 reconnect_check_counter += 1
-                # Check quietly every 3 seconds (90 frames) without triggering FFmpeg log spam
-                if reconnect_check_counter % 90 == 0:
+                # Quietly probe camera availability every ~3 seconds
+                if reconnect_check_counter >= 90:
+                    reconnect_check_counter = 0
                     if is_source_reachable(self.source):
                         try:
                             test_cap = cv2.VideoCapture(self.source)
@@ -171,44 +234,55 @@ class VisionEngine:
                                 if self.cap:
                                     self.cap.release()
                                 self.cap = test_cap
-                                self.synthetic_mode = False
+                                dropped_frames = 0
+                                with self._lock:
+                                    self.synthetic_mode = False
                                 print(f"[VISION] Connected to camera source: {self.source}")
+                                continue
+                            test_cap.release()
                         except Exception:
                             pass
 
-                # Render smooth dark arena simulator grid
-                frame = np.full((self.arena_h, self.arena_w, 3), (20, 24, 32), dtype=np.uint8)
-                for gx in range(0, self.arena_w, 60):
-                    cv2.line(frame, (gx, 0), (gx, self.arena_h), (30, 36, 48), 1)
-                for gy in range(0, self.arena_h, 60):
-                    cv2.line(frame, (0, gy), (self.arena_w, gy), (30, 36, 48), 1)
+                with self._lock:
+                    self.latest_raw_frame = self._synthetic_frame
+                    self.latest_jpeg_bytes = self._synthetic_jpeg
+                    self.rover_pose = None
+                    if self.anchor_pose and (now - self.anchor_pose["last_seen"] > ANCHOR_TIMEOUT_SEC):
+                        self.anchor_locked = False
+                        self.anchor_pose = None
                 time.sleep(0.033)
+                continue
+
+            ret, raw = False, None
+            try:
+                if self.cap and self.cap.isOpened():
+                    ret, raw = self.cap.read()
+            except Exception:
+                ret = False
+
+            if ret and raw is not None:
+                dropped_frames = 0
+                frame = cv2.resize(raw, (self.arena_w, self.arena_h))
             else:
-                ret, raw = False, None
-                try:
-                    if self.cap and self.cap.isOpened():
-                        ret, raw = self.cap.read()
-                except Exception:
-                    ret = False
-
-                if ret and raw is not None:
+                dropped_frames += 1
+                if dropped_frames >= 20:
+                    try:
+                        if self.cap:
+                            self.cap.release()
+                    except Exception:
+                        pass
+                    self.cap = None
                     dropped_frames = 0
-                    frame = cv2.resize(raw, (self.arena_w, self.arena_h))
-                else:
-                    dropped_frames += 1
-                    frame = np.full((self.arena_h, self.arena_w, 3), (20, 24, 32), dtype=np.uint8)
-                    if dropped_frames >= 20:
-                        # Revert quietly to simulator mode without spamming logs
-                        try:
-                            if self.cap:
-                                self.cap.release()
-                        except Exception:
-                            pass
+                    with self._lock:
                         self.synthetic_mode = True
-                        print(f"[VISION] Camera signal dropped. Reverting to Arena Simulator.")
-                    time.sleep(0.033)
+                        self.latest_raw_frame = self._synthetic_frame
+                        self.latest_jpeg_bytes = self._synthetic_jpeg
+                        self.rover_pose = None
+                    print("[VISION] Camera signal dropped. Reverting to Arena Simulator.")
+                time.sleep(0.033)
+                continue
 
-            # Detect ArUco markers
+            # Detect ArUco markers on live optical frame
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             if self.legacy_aruco:
                 corners, ids, _ = cv2.aruco.detectMarkers(gray, self.aruco_dict, parameters=self.aruco_params)
@@ -219,19 +293,20 @@ class VisionEngine:
             detected_anchor = None
 
             if ids is not None:
-                ids_flat = list(ids.flatten())
+                ids_flat = [int(i) for i in ids.flatten()]
 
                 # 1. Ground Anchor ID: 0
                 if GROUND_ANCHOR_ID in ids_flat:
                     ia = ids_flat.index(GROUND_ANCHOR_ID)
                     ca = corners[ia][0]
-                    ax = int(np.mean(ca[:, 0]))
-                    ay = int(np.mean(ca[:, 1]))
-                    afx = int((ca[0][0] + ca[1][0]) / 2.0)
-                    afy = int((ca[0][1] + ca[1][1]) / 2.0)
+                    ax = int(round(float(np.mean(ca[:, 0]))))
+                    ay = int(round(float(np.mean(ca[:, 1]))))
+                    afx = float((ca[0][0] + ca[1][0]) / 2.0)
+                    afy = float((ca[0][1] + ca[1][1]) / 2.0)
                     ayaw = math.atan2(afy - ay, afx - ax)
                     detected_anchor = {
-                        "x": ax, "y": ay,
+                        "x": ax,
+                        "y": ay,
                         "yaw": ayaw,
                         "last_seen": now
                     }
@@ -240,27 +315,30 @@ class VisionEngine:
                 if ROVER_MARKER_ID in ids_flat:
                     ir = ids_flat.index(ROVER_MARKER_ID)
                     cr = corners[ir][0]
-                    rx = int(np.mean(cr[:, 0]))
-                    ry = int(np.mean(cr[:, 1]))
-                    rfx = int((cr[0][0] + cr[1][0]) / 2.0)
-                    rfy = int((cr[0][1] + cr[1][1]) / 2.0)
-                    ryaw = math.atan2(rfx - rx, -(rfy - ry)) if False else math.atan2(rfy - ry, rfx - rx)
+                    rx = int(round(float(np.mean(cr[:, 0]))))
+                    ry = int(round(float(np.mean(cr[:, 1]))))
+                    rfx = float((cr[0][0] + cr[1][0]) / 2.0)
+                    rfy = float((cr[0][1] + cr[1][1]) / 2.0)
+                    ryaw = math.atan2(rfy - ry, rfx - rx)
                     detected_rover = {
-                        "x": rx, "y": ry,
+                        "x": rx,
+                        "y": ry,
                         "yaw": ryaw
                     }
 
             # Encode clean MJPEG frame for web streaming
-            success, buffer = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
+            success, buffer = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
             jpeg_bytes = buffer.tobytes() if success else None
 
             with self._lock:
                 self.latest_raw_frame = frame
-                self.latest_jpeg_bytes = jpeg_bytes
+                if jpeg_bytes is not None:
+                    self.latest_jpeg_bytes = jpeg_bytes
                 self.rover_pose = detected_rover
 
                 if detected_anchor:
                     self.anchor_pose = detected_anchor
                     self.anchor_locked = True
-                elif self.anchor_pose and (now - self.anchor_pose["last_seen"] > 3.0):
+                elif self.anchor_pose and (now - self.anchor_pose["last_seen"] > ANCHOR_TIMEOUT_SEC):
                     self.anchor_locked = False
+                    self.anchor_pose = None
