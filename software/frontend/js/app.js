@@ -1,42 +1,106 @@
 /**
  * ==============================================================================
  * CYBER-AMR WMS SUPERVISORY STATION - MAIN CLIENT APPLICATION
- * High-frequency WebSocket Client, State Synchronization & DOM Hydration
+ * High-frequency WebSocket Client, Honest Hardware Hydration & Safe DOM Sync
  * ==============================================================================
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  // 1. Initialize Subsystems
-  const arenaCanvas = new ArenaCanvas('arena-canvas');
-  const controls = new ControlsManager();
+  // 1. Inline Error Banner Controller
+  const errorBanner = document.getElementById('error-banner');
+  const errorBannerText = document.getElementById('error-banner-text');
+  const btnRetryWs = document.getElementById('btn-retry-ws');
+  const btnDismissError = document.getElementById('btn-dismiss-error');
+  let errorDismissTimer = null;
 
-  // 2. Local State Cache
-  let lastBaysJson = '';
+  function reportError(message, options = {}) {
+    if (!errorBanner || !errorBannerText) return;
+    errorBannerText.textContent = message;
+    errorBanner.hidden = false;
+    if (btnRetryWs) btnRetryWs.hidden = !options.showRetry;
+
+    if (errorDismissTimer) {
+      clearTimeout(errorDismissTimer);
+      errorDismissTimer = null;
+    }
+    if (!options.persistent) {
+      errorDismissTimer = setTimeout(() => {
+        errorBanner.hidden = true;
+      }, 6000);
+    }
+  }
+
+  function clearErrorBanner() {
+    if (errorBanner) errorBanner.hidden = true;
+    if (btnRetryWs) btnRetryWs.hidden = true;
+  }
+
+  if (btnDismissError) {
+    btnDismissError.addEventListener('click', clearErrorBanner);
+  }
+
+  // 2. Initialize Subsystems
+  const arenaCanvas = new ArenaCanvas('arena-canvas', { onError: reportError });
+  const controls = new ControlsManager({ onError: reportError });
+
+  // 3. Local Hydration Cache
+  let lastBaysKeySig = '';
+  let lastTourSig = '';
   let ws = null;
+  let wsConnected = false;
   let reconnectInterval = 1000;
+  let reconnectTimer = null;
 
-  // 3. Digital Clock Routine
+  const FSM_LABELS = {
+    STANDBY: 'Standby',
+    NAVIGATING: 'Navigating',
+    OBSTACLE_HALT: 'Obstacle halt',
+    RADAR_SWEEP_L: 'Radar sweep L',
+    RADAR_SWEEP_R: 'Radar sweep R',
+    RADAR_EVAL: 'Radar evaluate',
+    RADAR_REVERSE: 'Radar retreat',
+    RADAR_PIVOT: 'Radar pivot',
+    CARGO_EXTEND: 'Ejecting cargo',
+    CARGO_RETRACT: 'Retracting arm'
+  };
+
+  // 4. Local Station Clock (with short timezone label)
   const clockEl = document.getElementById('clock-display');
+  const timeFormatter = new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZoneName: 'short'
+  });
+
   function updateClock() {
     if (clockEl) {
-      const now = new Date();
-      clockEl.textContent = now.toTimeString().split(' ')[0];
+      clockEl.textContent = timeFormatter.format(new Date());
     }
   }
   setInterval(updateClock, 1000);
   updateClock();
 
-  // 4. WebSocket Client Connection Loop
+  // 5. WebSocket Telemetry Connection Loop
   function connectWebSocket() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws/telemetry`;
-    
     ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
-      console.log("[Cyber-AMR WS] Telemetry stream connected.");
+      wsConnected = true;
       reconnectInterval = 1000;
-      updateLinkPill(true);
+      clearErrorBanner();
+      updateLinkPill(true, false);
     };
 
     ws.onmessage = (event) => {
@@ -45,35 +109,64 @@ document.addEventListener('DOMContentLoaded', () => {
         arenaCanvas.updateState(data);
         hydrateDashboard(data);
       } catch (err) {
-        console.error("[Cyber-AMR WS] Message parsing error:", err);
+        console.error('[Cyber-AMR WS] Telemetry parse error:', err);
       }
     };
 
-    ws.onerror = (err) => {
-      console.warn("[Cyber-AMR WS] Stream error:", err);
-      updateLinkPill(false);
+    ws.onerror = () => {
+      wsConnected = false;
+      updateLinkPill(false, false);
     };
 
     ws.onclose = () => {
-      console.warn(`[Cyber-AMR WS] Disconnected. Reconnecting in ${reconnectInterval}ms...`);
-      updateLinkPill(false);
-      setTimeout(connectWebSocket, reconnectInterval);
-      reconnectInterval = Math.min(reconnectInterval * 1.5, 5000);
+      wsConnected = false;
+      updateLinkPill(false, false);
+      resetTelemetryToOffline();
+      reportError('Supervisory server telemetry disconnected. Retrying automatically.', {
+        persistent: true,
+        showRetry: true
+      });
+      reconnectTimer = setTimeout(connectWebSocket, reconnectInterval);
+      reconnectInterval = Math.min(Math.round(reconnectInterval * 1.5), 5000);
     };
   }
 
-  // 5. Update Status Pills in Header
-  function updateLinkPill(isConnected) {
+  function resetTelemetryToOffline() {
+    hydrateSonar(-1, false, 'STANDBY');
+    const fsmEl = document.getElementById('val-fsm-state');
+    const encLEl = document.getElementById('val-enc-left');
+    const encREl = document.getElementById('val-enc-right');
+    const heapEl = document.getElementById('val-free-heap');
+    const missionEl = document.getElementById('val-mission-status');
+    if (fsmEl) fsmEl.textContent = 'Offline';
+    if (encLEl) encLEl.textContent = '--';
+    if (encREl) encREl.textContent = '--';
+    if (heapEl) heapEl.textContent = '-- KB';
+    if (missionEl) missionEl.textContent = 'Server telemetry disconnected';
+  }
+
+  if (btnRetryWs) {
+    btnRetryWs.addEventListener('click', () => {
+      reconnectInterval = 1000;
+      connectWebSocket();
+    });
+  }
+
+  // 6. Honest Header Status Pills
+  function updateLinkPill(isWsUp, isRoverOnline) {
     const pill = document.getElementById('pill-link');
     const txt = document.getElementById('txt-link');
     if (!pill || !txt) return;
 
-    if (isConnected) {
+    if (!isWsUp) {
+      pill.className = 'status-pill pill-danger';
+      txt.textContent = 'Server offline';
+    } else if (isRoverOnline) {
       pill.className = 'status-pill pill-emerald';
-      txt.textContent = 'UDP: CONNECTED';
+      txt.textContent = 'Rover UDP: Online';
     } else {
       pill.className = 'status-pill pill-muted';
-      txt.textContent = 'UDP: DISCONNECTED';
+      txt.textContent = 'Rover UDP: Offline';
     }
   }
 
@@ -85,16 +178,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (isLocked) {
       pill.className = 'status-pill pill-cyan';
-      txt.textContent = 'AN-0: LOCKED (WORLD FIXED)';
+      txt.textContent = 'Anchor 0: Locked';
       if (hudAnchor) {
-        hudAnchor.textContent = 'FLOOR ANCHOR: LOCKED';
+        hudAnchor.textContent = 'Floor anchor locked';
         hudAnchor.classList.add('locked');
       }
     } else {
       pill.className = 'status-pill pill-amber';
-      txt.textContent = 'AN-0: SEARCHING TAG';
+      txt.textContent = 'Anchor 0: Searching';
       if (hudAnchor) {
-        hudAnchor.textContent = 'FLOOR ANCHOR: UNLOCKED (DRIFT PRONE)';
+        hudAnchor.textContent = 'Floor anchor unlocked';
         hudAnchor.classList.remove('locked');
       }
     }
@@ -108,143 +201,213 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (isManual) {
       pill.className = 'status-pill pill-amber';
-      txt.textContent = 'MANUAL TELEOP';
-      if (btnModeText) btnModeText.textContent = 'Switch to Auto';
+      txt.textContent = 'Manual teleop';
+      if (btnModeText) btnModeText.textContent = 'Switch to auto';
     } else {
-      pill.className = 'status-pill pill-emerald';
-      txt.textContent = 'AUTONOMOUS PILOT';
-      if (btnModeText) btnModeText.textContent = 'Switch to Manual';
+      pill.className = 'status-pill pill-cyan';
+      txt.textContent = 'Autonomous pilot';
+      if (btnModeText) btnModeText.textContent = 'Switch to manual';
     }
   }
 
-  // 6. Hydrate Dashboard UI with Telemetry
+  // 7. Full Dashboard Hydration
   function hydrateDashboard(data) {
-    // A. Header Status
-    updateAnchorPill(data.anchor_locked);
-    updateModePill(data.manual_mode);
+    const telem = data.hardware_telemetry || {};
+    const hwConnected = Boolean(telem.connected);
 
-    // B. Mission Status & Active Goal
+    // Header & Viewport Metadata
+    updateAnchorPill(Boolean(data.anchor_locked));
+    updateModePill(Boolean(data.manual_mode));
+    updateLinkPill(wsConnected, hwConnected);
+
+    const feedSourceEl = document.getElementById('hud-feed-source');
+    if (feedSourceEl) {
+      feedSourceEl.textContent = data.synthetic_mode ? 'Simulator feed' : 'Live camera feed';
+    }
+
+    // Mission Status & Active Destination (no duplicate department label)
     const missionStatusEl = document.getElementById('val-mission-status');
     const activeTargetEl = document.getElementById('val-active-target');
 
     if (missionStatusEl) {
-      missionStatusEl.textContent = data.nav_status || 'STANDBY';
+      missionStatusEl.textContent = data.nav_status || 'Standing by';
     }
 
     if (activeTargetEl) {
       if (data.custom_waypoint) {
-        activeTargetEl.textContent = `Custom Waypoint (${data.custom_waypoint[0]}, ${data.custom_waypoint[1]})`;
+        activeTargetEl.textContent = `Waypoint (${data.custom_waypoint[0]}, ${data.custom_waypoint[1]})`;
       } else if (data.has_target && data.active_station) {
-        const bayObj = data.bays ? data.bays[data.active_station] : null;
-        activeTargetEl.textContent = bayObj ? `${data.active_station} (${bayObj.label})` : data.active_station;
+        activeTargetEl.textContent = data.active_station;
       } else {
-        activeTargetEl.textContent = 'None (Awaiting Mission)';
+        activeTargetEl.textContent = 'None (standby)';
       }
     }
 
-    // C. Warehouse Docking Bays List
+    // Docking Bays List
     hydrateBaysList(data);
 
-    // D. Custom Waypoint Card
-    const customCard = document.getElementById('custom-waypoint-card');
+    // Custom Waypoint Inline Row
+    const customRow = document.getElementById('custom-waypoint-card');
     const customCoords = document.getElementById('custom-wp-coords');
-    if (customCard && customCoords) {
+    if (customRow && customCoords) {
       if (data.custom_waypoint) {
-        customCard.style.display = 'flex';
+        customRow.hidden = false;
         customCoords.textContent = `(${data.custom_waypoint[0]}, ${data.custom_waypoint[1]})`;
       } else {
-        customCard.style.display = 'none';
+        customRow.hidden = true;
       }
     }
 
-    // E. Sonar Obstacle Sensor & Safety Gauge
-    hydrateSonar(data.sonar_dist);
+    // Sonar Clearance & Brooks Subsumption Layer State
+    hydrateSonar(data.sonar_dist, hwConnected, telem.state || 'STANDBY');
 
-    // F. ESP32 Hardware Telemetry
-    if (data.hardware_telemetry) {
-      const telem = data.hardware_telemetry;
-      const fsmEl = document.getElementById('val-fsm-state');
-      const encLEl = document.getElementById('val-enc-left');
-      const encREl = document.getElementById('val-enc-right');
-      const heapEl = document.getElementById('val-free-heap');
+    // Rover Hardware Telemetry
+    const fsmEl = document.getElementById('val-fsm-state');
+    const encLEl = document.getElementById('val-enc-left');
+    const encREl = document.getElementById('val-enc-right');
+    const heapEl = document.getElementById('val-free-heap');
 
-      if (fsmEl) fsmEl.textContent = telem.state || 'STANDBY';
-      if (encLEl) encLEl.textContent = `${telem.enc_l || 0} ticks`;
-      if (encREl) encREl.textContent = `${telem.enc_r || 0} ticks`;
-      if (heapEl) heapEl.textContent = `${Math.round((telem.heap || 0) / 1024)} KB`;
+    if (fsmEl) {
+      fsmEl.textContent = hwConnected
+        ? (FSM_LABELS[telem.state] || telem.state || 'Standby')
+        : 'Offline';
+    }
+    if (encLEl) encLEl.textContent = hwConnected ? String(telem.enc_l || 0) : '--';
+    if (encREl) encREl.textContent = hwConnected ? String(telem.enc_r || 0) : '--';
+    if (heapEl) {
+      heapEl.textContent = hwConnected && telem.heap > 0
+        ? `${Math.round(telem.heap / 1024)} KB`
+        : '-- KB';
     }
 
-    // G. Warehouse Tour / Milk-Run Telemetry
+    // Warehouse Tour State
     hydrateTourUI(data);
   }
 
-  // Render or Update Bays in Sidebar
+  // Safe DOM Builder for Docking Bays (zero innerHTML injection)
   function hydrateBaysList(data) {
     const container = document.getElementById('bays-container');
     if (!container || !data.bays) return;
 
-    const baysCurrentJson = JSON.stringify(Object.keys(data.bays));
+    const bayEntries = Object.entries(data.bays);
+    const bayNames = bayEntries.map(([name]) => name);
+    controls.setBayNames(bayNames);
+
     const activeStation = data.active_station;
-    const isCustom = !!data.custom_waypoint;
+    const isCustom = Boolean(data.custom_waypoint);
+    const sig = JSON.stringify(bayNames);
 
-    // Full rebuild only if keys changed
-    if (baysCurrentJson !== lastBaysJson) {
-      lastBaysJson = baysCurrentJson;
-      container.innerHTML = '';
+    if (sig !== lastBaysKeySig) {
+      lastBaysKeySig = sig;
+      container.replaceChildren();
 
-      let idx = 1;
-      for (const [name, bay] of Object.entries(data.bays)) {
-        const item = document.createElement('div');
-        item.className = 'bay-item';
-        item.id = `bay-item-${name.replace(/\s+/g, '-')}`;
-        
-        item.innerHTML = `
-          <div class="bay-info">
-            <span class="bay-id-tag">${idx}</span>
-            <div class="bay-details">
-              <span class="bay-name">${name}</span>
-              <span class="bay-coords">${bay.label} &bull; (${bay.screen_pos[0]}, ${bay.screen_pos[1]})</span>
-            </div>
-          </div>
-          <span class="bay-status-badge">READY</span>
-        `;
+      bayEntries.forEach(([name, bay], i) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'bay-row-wrap';
+        wrap.dataset.bayName = name;
 
-        item.addEventListener('click', () => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bay-item';
+        btn.dataset.bayName = name;
+
+        const info = document.createElement('div');
+        info.className = 'bay-info';
+
+        const idTag = document.createElement('span');
+        idTag.className = 'bay-id-tag';
+        idTag.textContent = String(i + 1);
+
+        const details = document.createElement('div');
+        details.className = 'bay-details';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'bay-name';
+        nameSpan.textContent = name;
+
+        const coordsSpan = document.createElement('span');
+        coordsSpan.className = 'bay-coords';
+        coordsSpan.textContent = `(${bay.screen_pos[0]}, ${bay.screen_pos[1]})`;
+
+        details.appendChild(nameSpan);
+        details.appendChild(coordsSpan);
+        info.appendChild(idTag);
+        info.appendChild(details);
+
+        const badge = document.createElement('span');
+        badge.className = 'bay-status-badge';
+        badge.textContent = 'Ready';
+
+        btn.appendChild(info);
+        btn.appendChild(badge);
+        btn.addEventListener('click', () => {
           fetch(`/api/select_station?name=${encodeURIComponent(name)}`, { method: 'POST' })
-            .catch(err => console.error("Error selecting station:", err));
+            .then(async (res) => {
+              const resData = await res.json().catch(() => ({}));
+              if (!res.ok || resData.status === 'error') {
+                throw new Error(resData.message || `Could not select ${name}.`);
+              }
+            })
+            .catch((err) => reportError(err.message || 'Could not select station.'));
         });
 
-        container.appendChild(item);
-        idx++;
-      }
-    }
+        wrap.appendChild(btn);
 
-    // Dynamic Class Updates for Active State
-    for (const [name, bay] of Object.entries(data.bays)) {
-      const el = document.getElementById(`bay-item-${name.replace(/\s+/g, '-')}`);
-      if (el) {
-        const isActive = (activeStation === name && !isCustom && data.has_target);
-        if (isActive) {
-          el.classList.add('active');
-          const badge = el.querySelector('.bay-status-badge');
-          if (badge) badge.textContent = 'TARGET';
-        } else {
-          el.classList.remove('active');
-          const badge = el.querySelector('.bay-status-badge');
-          if (badge) badge.textContent = 'READY';
+        // Allow removing extra/custom stations cleanly while keeping at least 1 station
+        if (bayEntries.length > 1) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-delete-bay';
+          delBtn.setAttribute('aria-label', `Remove ${name}`);
+          delBtn.title = `Remove ${name}`;
+          delBtn.innerHTML =
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">' +
+            '<line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line>' +
+            '</svg>';
+          delBtn.addEventListener('click', () => {
+            delBtn.disabled = true;
+            fetch(`/api/delete_bay?name=${encodeURIComponent(name)}`, { method: 'POST' })
+              .then(async (res) => {
+                const resData = await res.json().catch(() => ({}));
+                if (!res.ok || resData.status === 'error') {
+                  throw new Error(resData.message || `Could not remove ${name}.`);
+                }
+              })
+              .catch((err) => {
+                delBtn.disabled = false;
+                reportError(err.message || 'Could not remove station.');
+              });
+          });
+          wrap.appendChild(delBtn);
         }
 
-        // Update coordinate text in case bay was dragged
-        const coordsSpan = el.querySelector('.bay-coords');
-        if (coordsSpan) {
-          coordsSpan.textContent = `${bay.label} • (${bay.screen_pos[0]}, ${bay.screen_pos[1]})`;
-        }
-      }
+        container.appendChild(wrap);
+      });
     }
+
+    // Update active state and live dragged coordinates without rebuilding DOM
+    const rows = container.querySelectorAll('.bay-item');
+    rows.forEach((btn) => {
+      const name = btn.dataset.bayName;
+      const bay = data.bays[name];
+      if (!bay) return;
+
+      const isActive = activeStation === name && !isCustom && Boolean(data.has_target);
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+
+      const badge = btn.querySelector('.bay-status-badge');
+      if (badge) badge.textContent = isActive ? 'Target' : 'Ready';
+
+      const coordsSpan = btn.querySelector('.bay-coords');
+      if (coordsSpan) {
+        coordsSpan.textContent = `(${bay.screen_pos[0]}, ${bay.screen_pos[1]})`;
+      }
+    });
   }
 
-  // Sonar Progress Bar & Warning Coloration
-  function hydrateSonar(dist) {
+  // Honest Sonar Hydration & Transform-Only Scale Bar
+  function hydrateSonar(dist, hwConnected, hwState = 'STANDBY') {
     const distEl = document.getElementById('val-sonar-dist');
     const tagEl = document.getElementById('sonar-status-tag');
     const levelEl = document.getElementById('sonar-safety-level');
@@ -252,56 +415,87 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!distEl || !barEl) return;
 
-    if (dist === null || dist === undefined || dist < 0) {
-      distEl.textContent = '>300';
+    if (!hwConnected || dist === null || dist === undefined || dist < 0) {
+      distEl.textContent = '--';
       if (tagEl) {
-        tagEl.className = 'sonar-status-tag';
-        tagEl.textContent = 'CORRIDOR CLEAR';
+        tagEl.className = 'sonar-status-tag offline';
+        tagEl.textContent = 'Rover offline';
       }
       if (levelEl) {
-        levelEl.style.color = '#10B981';
-        levelEl.textContent = 'LAYER 0: SAFE';
+        levelEl.className = 'sonar-safety-level';
+        levelEl.textContent = 'Awaiting link';
       }
-      barEl.style.width = '100%';
+      barEl.className = 'gauge-fill offline';
+      barEl.style.transform = 'scaleX(0)';
       return;
     }
 
-    distEl.textContent = Math.round(dist);
-    const pct = Math.max(0, Math.min(100, (dist / 100) * 100));
-    barEl.style.width = `${pct}%`;
+    const isRadarEscape = typeof hwState === 'string' && hwState.startsWith('RADAR_');
+    const isLayer0Halt = hwState === 'OBSTACLE_HALT' || dist < 15;
 
-    if (dist <= 15) {
+    if (dist >= 300) {
+      distEl.textContent = '>300';
       if (tagEl) {
-        tagEl.className = 'sonar-status-tag danger';
-        tagEl.textContent = 'COLLISION WARNING (STOP)';
+        tagEl.className = isRadarEscape ? 'sonar-status-tag warning' : 'sonar-status-tag';
+        tagEl.textContent = isRadarEscape ? 'Radar sweep' : 'Corridor clear';
       }
       if (levelEl) {
-        levelEl.style.color = '#F43F5E';
-        levelEl.textContent = 'LAYER 3: CRITICAL OBSTACLE';
+        levelEl.className = isRadarEscape ? 'sonar-safety-level warning' : 'sonar-safety-level safe';
+        levelEl.textContent = isRadarEscape ? 'Layer 1: Radar escape' : 'Layer 0: Clear';
       }
+      barEl.className = isRadarEscape ? 'gauge-fill warning' : 'gauge-fill';
+      barEl.style.transform = 'scaleX(1)';
+      return;
+    }
+
+    distEl.textContent = String(Math.round(dist));
+    const ratio = Math.max(0.03, Math.min(1, dist / 100));
+    barEl.style.transform = `scaleX(${ratio.toFixed(3)})`;
+
+    if (isLayer0Halt) {
+      if (tagEl) {
+        tagEl.className = 'sonar-status-tag danger';
+        tagEl.textContent = 'Collision halt';
+      }
+      if (levelEl) {
+        levelEl.className = 'sonar-safety-level danger';
+        levelEl.textContent = 'Layer 0: Reflex halt';
+      }
+      barEl.className = 'gauge-fill danger';
+    } else if (isRadarEscape) {
+      if (tagEl) {
+        tagEl.className = 'sonar-status-tag warning';
+        tagEl.textContent = 'Radar sweep';
+      }
+      if (levelEl) {
+        levelEl.className = 'sonar-safety-level warning';
+        levelEl.textContent = 'Layer 1: Radar escape';
+      }
+      barEl.className = 'gauge-fill warning';
     } else if (dist <= 30) {
       if (tagEl) {
         tagEl.className = 'sonar-status-tag warning';
-        tagEl.textContent = 'OBSTACLE PROXIMITY';
+        tagEl.textContent = 'Obstacle proximity';
       }
       if (levelEl) {
-        levelEl.style.color = '#F59E0B';
-        levelEl.textContent = 'LAYER 2: SLOW ZONE';
+        levelEl.className = 'sonar-safety-level warning';
+        levelEl.textContent = 'Proximity caution';
       }
+      barEl.className = 'gauge-fill warning';
     } else {
       if (tagEl) {
         tagEl.className = 'sonar-status-tag';
-        tagEl.textContent = 'CORRIDOR CLEAR';
+        tagEl.textContent = 'Corridor clear';
       }
       if (levelEl) {
-        levelEl.style.color = '#10B981';
-        levelEl.textContent = 'LAYER 0: SAFE';
+        levelEl.className = 'sonar-safety-level safe';
+        levelEl.textContent = 'Layer 0: Clear';
       }
+      barEl.className = 'gauge-fill';
     }
   }
 
-  // Hydrate Multi-Stop Warehouse Tour (Milk-Run) UI
-  let lastTourQueueJson = '';
+  // Safe DOM Builder for Multi-Stop Warehouse Tour (Synced with Backend Sequence)
   function hydrateTourUI(data) {
     const tourCard = document.getElementById('tour-card');
     const tourBadge = document.getElementById('tour-badge');
@@ -313,146 +507,168 @@ document.addEventListener('DOMContentLoaded', () => {
     const countdownBar = document.getElementById('tour-countdown-bar');
     const btnStart = document.getElementById('btn-start-tour');
     const btnAbort = document.getElementById('btn-abort-tour');
+    const dwellSelect = document.getElementById('tour-dwell-select');
 
     if (!tourCard || !stepperContainer) return;
 
-    const isTourActive = !!data.is_route_active;
-    const queue = data.route_queue || [];
+    const isTourActive = Boolean(data.is_route_active);
+    const queue = Array.isArray(data.route_queue) ? data.route_queue : [];
+    const preview = Array.isArray(data.default_route_preview) ? data.default_route_preview : [];
     const curIdx = data.route_index || 0;
     const dwellRemaining = data.dwell_remaining || 0;
     const dwellTotal = data.dwell_total || 5.0;
     const isDwelling = data.docking_phase === 'DWELLING' && dwellRemaining > 0;
 
-    // Display sequence list (if route active, show active queue, else show default bays preview)
-    let displayQueue = queue;
-    if (!isTourActive || queue.length === 0) {
-      if (data.bays && Object.keys(data.bays).length > 0) {
-        displayQueue = Object.keys(data.bays);
-        if (displayQueue.length > 1) {
-          displayQueue = [...displayQueue, displayQueue[0]]; // return to dock
-        }
-      } else {
-        displayQueue = ["Loading Dock", "Inspection Dock", "Bay 1 (Electronics)", "Bay 2 (Pharma)", "Loading Dock"];
-      }
+    let displayQueue = isTourActive && queue.length > 0 ? queue : preview;
+    if (displayQueue.length === 0 && data.bays) {
+      const names = Object.keys(data.bays);
+      displayQueue = names.length > 1 ? [...names, names[0]] : names;
     }
 
-    // Dynamic Stepper Pills update
-    const currentQueueJson = JSON.stringify(displayQueue) + `_${isTourActive}_${curIdx}`;
-    if (currentQueueJson !== lastTourQueueJson) {
-      lastTourQueueJson = currentQueueJson;
-      stepperContainer.innerHTML = '';
+    const sig = `${JSON.stringify(displayQueue)}|${isTourActive}|${curIdx}`;
+    if (sig !== lastTourSig) {
+      lastTourSig = sig;
+      stepperContainer.replaceChildren();
 
       displayQueue.forEach((stName, idx) => {
         const pill = document.createElement('div');
         pill.className = 'tour-step-pill';
 
-        let shortName = stName;
-        if (shortName.includes('(')) {
-          shortName = shortName.split('(')[0].trim();
-        }
+        const shortName = (stName.includes('(') ? stName.split('(')[0].trim() : '') || stName;
+        const numSpan = document.createElement('span');
+        numSpan.className = 'step-num';
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = shortName;
 
-        if (isTourActive) {
-          if (idx < curIdx) {
-            pill.classList.add('completed');
-            pill.innerHTML = `<span class="step-num">✓</span><span>${shortName}</span>`;
-          } else if (idx === curIdx) {
-            pill.classList.add('current');
-            pill.innerHTML = `<span class="step-num">${idx + 1}</span><span>${shortName}</span>`;
-          } else {
-            pill.innerHTML = `<span class="step-num">${idx + 1}</span><span>${shortName}</span>`;
-          }
+        if (isTourActive && idx < curIdx) {
+          pill.classList.add('completed');
+          numSpan.textContent = '✓';
+        } else if (isTourActive && idx === curIdx) {
+          pill.classList.add('current');
+          numSpan.textContent = String(idx + 1);
         } else {
-          pill.innerHTML = `<span class="step-num">${idx + 1}</span><span>${shortName}</span>`;
+          numSpan.textContent = String(idx + 1);
         }
 
+        pill.appendChild(numSpan);
+        pill.appendChild(labelSpan);
         stepperContainer.appendChild(pill);
 
         if (idx < displayQueue.length - 1) {
-          const arrow = document.createElement('span');
-          arrow.className = 'tour-step-arrow';
-          arrow.textContent = '➔';
-          stepperContainer.appendChild(arrow);
+          const sep = document.createElement('span');
+          sep.className = 'tour-step-arrow';
+          sep.setAttribute('aria-hidden', 'true');
+          sep.innerHTML =
+            '<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75">' +
+            '<polyline points="6 3 11 8 6 13"></polyline></svg>';
+          stepperContainer.appendChild(sep);
         }
       });
     }
 
-    // Status & Badges
+    if (dwellSelect) dwellSelect.disabled = isTourActive;
+
     if (isTourActive) {
       tourCard.classList.add('active');
       if (tourBadge) {
-        tourBadge.textContent = isDwelling ? 'DWELLING' : 'TOUR ACTIVE';
+        tourBadge.textContent = isDwelling ? 'Dwelling' : 'Active';
+        tourBadge.className = isDwelling ? 'card-badge card-badge-accent' : 'card-badge card-badge-ok';
       }
       if (modeLabel) {
-        modeLabel.textContent = isDwelling ? 'DOCK DWELL & ACTION' : 'EN ROUTE';
-        modeLabel.style.color = isDwelling ? '#F59E0B' : '#00F0FF';
+        modeLabel.textContent = isDwelling ? 'Station dwell' : 'En route';
+        modeLabel.classList.toggle('dwelling', isDwelling);
       }
       if (stepCounter) {
-        stepCounter.textContent = `STOP ${curIdx + 1} OF ${queue.length}`;
+        stepCounter.textContent = `Stop ${curIdx + 1} of ${queue.length}`;
       }
+      if (btnStart) btnStart.hidden = true;
+      if (btnAbort) btnAbort.hidden = false;
 
-      if (btnStart) btnStart.style.display = 'none';
-      if (btnAbort) btnAbort.style.display = 'inline-flex';
-
-      // Live Dwell Countdown
       if (isDwelling && countdownContainer && countdownTimer && countdownBar) {
-        countdownContainer.style.display = 'flex';
-        countdownTimer.textContent = `${dwellRemaining.toFixed(1)}s`;
-        const pct = Math.max(0, Math.min(100, (dwellRemaining / dwellTotal) * 100));
-        countdownBar.style.width = `${pct}%`;
+        countdownContainer.hidden = false;
+        countdownTimer.textContent = `${dwellRemaining.toFixed(1)} s`;
+        const ratio = Math.max(0, Math.min(1, dwellRemaining / dwellTotal));
+        countdownBar.style.transform = `scaleX(${ratio.toFixed(3)})`;
       } else if (countdownContainer) {
-        countdownContainer.style.display = 'none';
+        countdownContainer.hidden = true;
       }
     } else {
       tourCard.classList.remove('active');
       if (tourBadge) {
-        tourBadge.textContent = 'READY';
+        tourBadge.textContent = 'Ready';
+        tourBadge.className = 'card-badge';
       }
       if (modeLabel) {
-        modeLabel.textContent = 'SEQUENCE READY';
-        modeLabel.style.color = '#00F0FF';
+        modeLabel.textContent = 'Sequence ready';
+        modeLabel.classList.remove('dwelling');
       }
       if (stepCounter) {
-        stepCounter.textContent = `STANDBY (${displayQueue.length} STOPS)`;
+        stepCounter.textContent = `${displayQueue.length} stops`;
       }
-
-      if (btnStart) btnStart.style.display = 'inline-flex';
-      if (btnAbort) btnAbort.style.display = 'none';
-      if (countdownContainer) countdownContainer.style.display = 'none';
+      if (btnStart) btnStart.hidden = false;
+      if (btnAbort) btnAbort.hidden = true;
+      if (countdownContainer) countdownContainer.hidden = true;
     }
   }
 
-  // 7. Tour Button Event Handlers
+  // 8. Tour Control Handlers
   const btnStartTour = document.getElementById('btn-start-tour');
+  const dwellSelectEl = document.getElementById('tour-dwell-select');
   if (btnStartTour) {
     btnStartTour.addEventListener('click', () => {
+      const dwellVal = dwellSelectEl ? Number(dwellSelectEl.value) : 5.0;
+      btnStartTour.disabled = true;
       fetch('/api/route/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dwell_sec: 5.0 })
+        body: JSON.stringify({ dwell_sec: Number.isFinite(dwellVal) ? dwellVal : 5.0 })
       })
-      .then(res => res.json())
-      .then(data => console.log("[WMS] Tour started:", data))
-      .catch(err => console.error("Error starting tour:", err));
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || data.status === 'error') {
+            throw new Error(data.message || 'Could not start warehouse tour.');
+          }
+        })
+        .catch((err) => reportError(err.message || 'Error starting warehouse tour.'))
+        .finally(() => {
+          btnStartTour.disabled = false;
+        });
     });
   }
 
   const btnAbortTour = document.getElementById('btn-abort-tour');
   if (btnAbortTour) {
     btnAbortTour.addEventListener('click', () => {
+      btnAbortTour.disabled = true;
       fetch('/api/route/cancel', { method: 'POST' })
-        .then(res => res.json())
-        .then(data => console.log("[WMS] Tour aborted:", data))
-        .catch(err => console.error("Error aborting tour:", err));
+        .then(async (res) => {
+          if (!res.ok) throw new Error('Could not abort tour.');
+        })
+        .catch((err) => reportError(err.message || 'Error aborting tour.'))
+        .finally(() => {
+          btnAbortTour.disabled = false;
+        });
     });
   }
 
-  // 8. Graceful Shutdown on Native Window Close
-  window.addEventListener('beforeunload', () => {
-    try {
-      navigator.sendBeacon('/api/shutdown');
-    } catch (e) {}
-  });
+  // 9. Attach Live MJPEG Stream After Document Load (Prevents Infinite Browser Spinner / Load Hang)
+  const videoStreamEl = document.getElementById('video-stream');
+  function attachLiveVideoStream() {
+    if (!videoStreamEl) return;
+    videoStreamEl.onerror = () => {
+      setTimeout(() => {
+        videoStreamEl.src = `/video_feed?t=${Date.now()}`;
+      }, 1500);
+    };
+    videoStreamEl.src = '/video_feed';
+  }
 
-  // 8. Start connection
+  if (document.readyState === 'complete') {
+    setTimeout(attachLiveVideoStream, 700);
+  } else {
+    window.addEventListener('load', () => setTimeout(attachLiveVideoStream, 700), { once: true });
+  }
+
+  // 10. Start Telemetry Stream (No beforeunload server kill — F5 refreshes safely!)
   connectWebSocket();
 });

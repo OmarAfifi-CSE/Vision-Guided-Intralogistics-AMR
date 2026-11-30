@@ -1,0 +1,112 @@
+:root {
+  color-scheme: dark;
+
+  /* 4px Spacing Scale */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+
+  /* Fixed App Typography Scale (1.2 ratio, minimum 12px) */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-3xl: 2.074rem;
+  --text-display-s: 1.2rem;
+  --text-display: 1.44rem;
+  --text-section: 0.9375rem;
+  --text-title: 0.875rem;
+  --text-lead: 0.9375rem;
+
+  /* Motion Curves & Durations */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  /* Layout & Z-Index Ladder */
+  --container: 1520px;
+  --header-height: 56px;
+  --rail-width: 392px;
+  --rail-width-compact: 356px;
+  --gutter: 16px;
+  --gap-columns: 16px;
+  --section-gap-s: 40px;
+  --section-gap: 64px;
+  --section-gap-l: 96px;
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+
+  /* Console Graphite Surfaces (Stepped OKLCH, hue 250) */
+  --color-paper: oklch(16.5% 0.008 250);
+  --color-paper-2: oklch(20.5% 0.009 250);
+  --color-paper-3: oklch(13% 0.007 250);
+  --color-paper-hover: oklch(24.5% 0.01 250);
+  --color-backdrop: oklch(10% 0.006 250 / 0.72);
+
+  /* Ink Hierarchy (Verified >= 4.5:1 against paper & paper-2) */
+  --color-ink: oklch(95% 0.005 250);
+  --color-ink-2: oklch(84% 0.008 250);
+  --color-muted: oklch(73% 0.01 250);
+
+  /* Hairline Rules */
+  --color-rule: oklch(30% 0.01 250);
+  --color-rule-2: oklch(44% 0.012 250);
+
+  /* Console Signals: Amber (Operator/Primary), Cool Blue (Instrument), OK, Bad */
+  --color-accent: oklch(82% 0.15 80);
+  --color-accent-hover: oklch(86% 0.14 80);
+  --color-accent-ink: oklch(18% 0.04 75);
+  --color-accent-soft: oklch(27% 0.045 80);
+  --color-accent-rule: oklch(54% 0.1 80);
+  --color-focus: oklch(82% 0.15 80);
+
+  --color-cool: oklch(78% 0.12 245);
+  --color-cool-ink: oklch(16% 0.03 245);
+  --color-cool-soft: oklch(26% 0.045 245);
+  --color-cool-rule: oklch(52% 0.1 245);
+
+  --color-ok: oklch(78% 0.14 150);
+  --color-ok-ink: oklch(17% 0.035 150);
+  --color-ok-soft: oklch(24% 0.035 150);
+  --color-ok-rule: oklch(48% 0.09 150);
+
+  --color-bad: oklch(75% 0.15 24);
+  --color-bad-ink: oklch(17% 0.04 24);
+  --color-bad-soft: oklch(25% 0.045 24);
+  --color-bad-rule: oklch(54% 0.12 24);
+
+  --color-error: var(--color-bad);
+  --color-success: var(--color-ok);
+
+  /* Typography Families (2 families total: Host Grotesk + Atkinson Hyperlegible Mono) */
+  --font-display: "Host Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --font-outlier: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+
+  /* Geometry */
+  --radius-card: 10px;
+  --radius-pill: 6px;
+  --radius-chip: 4px;
+  --rule-hair: 1px;
+  --shadow-card: none;
+  --tracking-display: -0.025em;
+  --display-weight: 500;
+}

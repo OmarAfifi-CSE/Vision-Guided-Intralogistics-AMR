@@ -3,240 +3,310 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cyber-AMR | Autonomous Intralogistics Supervisory Station</title>
-  
-  <!-- Modern Typography from Google Fonts -->
+  <meta name="description" content="Cyber-AMR supervisory console for overhead ArUco localization, multi-bay warehouse routing, and ESP32 subsumption telemetry.">
+  <title>Cyber-AMR Operations Console</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
-  
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500&family=Host+Grotesk:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-
-  <!-- Top Global Cyber-Physical Header -->
-  <header class="app-header">
-    <div class="brand-section">
-      <div class="brand-logo">
-        <span class="logo-core"></span>
-        <span class="logo-pulse"></span>
+  <div class="app-shell">
+    <!-- Top Supervisory Header -->
+    <header class="app-header">
+      <div class="brand-section">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square">
+            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+            <rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"></rect>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <h1 class="brand-title">Cyber-AMR</h1>
+          <p class="brand-subtitle">Intralogistics supervisory console</p>
+        </div>
       </div>
-      <div>
-        <h1 class="brand-title">CYBER-AMR</h1>
-        <p class="brand-subtitle">INDUSTRIAL WMS FLEET CONTROLLER &bull; VISION GUIDANCE</p>
+
+      <div class="header-pills" aria-label="System connection and guidance status">
+        <div id="pill-anchor" class="status-pill pill-muted" role="status">
+          <span id="txt-anchor">Anchor 0: Searching</span>
+        </div>
+        <div id="pill-mode" class="status-pill pill-cyan" role="status">
+          <span id="txt-mode">Autonomous pilot</span>
+        </div>
+        <div id="pill-link" class="status-pill pill-muted" role="status">
+          <span id="txt-link">Rover UDP: Connecting</span>
+        </div>
+        <time class="digital-clock" id="clock-display" aria-label="Local station time">00:00:00</time>
+      </div>
+    </header>
+
+    <!-- Non-blocking Inline Error Banner (visible only on API/WS failure) -->
+    <div id="error-banner" class="alert-banner" role="alert" hidden>
+      <span id="error-banner-text">Connection interrupted.</span>
+      <div class="alert-banner-actions">
+        <button type="button" class="btn-quiet" id="btn-retry-ws" hidden>Reconnect</button>
+        <button type="button" class="btn-quiet" id="btn-dismiss-error">Dismiss</button>
       </div>
     </div>
 
-    <div class="header-pills">
-      <div id="pill-anchor" class="status-pill pill-muted">
-        <span class="pill-dot"></span>
-        <span id="txt-anchor">AN-0: SEARCHING</span>
-      </div>
-      <div id="pill-mode" class="status-pill pill-emerald">
-        <span class="pill-dot"></span>
-        <span id="txt-mode">AUTONOMOUS PILOT</span>
-      </div>
-      <div id="pill-link" class="status-pill pill-muted">
-        <span class="pill-dot"></span>
-        <span id="txt-link">UDP: CONNECTING</span>
-      </div>
-      <div class="digital-clock" id="clock-display">00:00:00</div>
-    </div>
-  </header>
+    <!-- Main Operations Workspace -->
+    <main class="dashboard-grid">
+      <!-- Left Column: Overhead Vision Arena & Telemetry Dock -->
+      <section class="arena-section" aria-label="Warehouse arena and rover telemetry">
+        <div class="panels">
+          <div class="viewport-bar">
+            <div class="viewport-meta">
+              <span class="hud-tag" id="hud-feed-source">Simulator feed</span>
+              <span class="hud-tag-measured" id="hud-stream-spec">960×640 at 30 fps</span>
+            </div>
+            <span class="hud-anchor-indicator" id="hud-anchor-indicator" role="status">Floor anchor unlocked</span>
+          </div>
 
-  <!-- Main Dual-Column SCADA Layout -->
-  <main class="dashboard-grid">
-    
-    <!-- Left Column: Arena Viewport & Interactive Optical Overlay -->
-    <section class="arena-section">
-      <div class="arena-container" id="arena-container">
-        <!-- Live Video Stream -->
-        <img id="video-stream" src="/video_feed" alt="Cyber-AMR Overhead Video Stream">
-        
-        <!-- Interactive HTML5 Canvas Layer (Overlaid on Video) -->
-        <canvas id="arena-canvas" width="960" height="640"></canvas>
-
-        <!-- Viewport Top Badges -->
-        <div class="viewport-hud-top">
-          <span class="hud-tag">STREAM: 960x640 @ 30 FPS</span>
-          <span class="hud-tag hud-anchor-indicator" id="hud-anchor-indicator">FLOOR ANCHOR: NOT LOCKED</span>
-        </div>
-      </div>
-
-      <!-- Bottom Arena Status Strip -->
-      <div class="arena-status-strip">
-        <div class="status-item-main">
-          <span class="status-label">MISSION STATUS</span>
-          <span class="status-value" id="val-mission-status">SYSTEM INITIALIZING &bull; STANDING BY</span>
-        </div>
-        <div class="status-item-sub">
-          <span class="status-label">ACTIVE DESTINATION</span>
-          <span class="status-value-sub" id="val-active-target">Bay 1 (Electronics)</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Right Column: High-Density Telemetry & Controls Sidebar -->
-    <aside class="sidebar-section">
-      
-      <!-- Card 1: Docking Stations -->
-      <div class="scada-card">
-        <div class="card-header">
-          <h2 class="card-title">DOCKING BAYS & STATIONS</h2>
-          <span class="card-badge">CLICK OR DRAG ON MAP</span>
-        </div>
-        <div class="bays-list" id="bays-container">
-          <!-- Dynamically populated bay cards -->
-        </div>
-
-        <!-- Custom Waypoint Card (Shown when floor is clicked) -->
-        <div class="custom-waypoint-card" id="custom-waypoint-card" style="display: none;">
-          <div class="custom-card-info">
-            <span class="custom-card-icon">&#9678;</span>
-            <div>
-              <div class="custom-card-title" id="custom-wp-name">Custom Waypoint</div>
-              <div class="custom-card-coords" id="custom-wp-coords">(450, 320)</div>
+          <div class="arena-container" id="arena-container">
+            <div class="arena-stage" id="arena-stage">
+              <img id="video-stream" src="/api/snapshot" width="960" height="640" alt="Overhead warehouse arena camera feed">
+              <canvas id="arena-canvas" width="960" height="640" aria-label="Interactive warehouse floor map for bay positioning and waypoint dispatch"></canvas>
             </div>
           </div>
-          <button class="btn-save-bay" id="btn-save-custom-bay" title="Save as permanent warehouse bay">
-            <span>+ Save Bay</span>
-          </button>
-        </div>
-      </div>
 
-      <!-- Card 1.5: Multi-Stop Warehouse Tour (Milk-Run) -->
-      <div class="scada-card tour-card" id="tour-card">
-        <div class="card-header">
-          <h2 class="card-title">WAREHOUSE TOUR (MILK-RUN)</h2>
-          <span class="card-badge" id="tour-badge">MULTI-STOP</span>
-        </div>
-
-        <div class="tour-status-box" id="tour-status-box">
-          <div class="tour-meta-row">
-            <span class="tour-mode-label" id="tour-mode-label">SEQUENCE READY</span>
-            <span class="tour-step-counter" id="tour-step-counter">STANDBY (4 STOPS)</span>
-          </div>
-
-          <!-- Stepper Pills Row -->
-          <div class="tour-stepper" id="tour-stepper">
-            <!-- Dynamically populated stops -->
-          </div>
-
-          <!-- Live Dwell Countdown Progress Bar -->
-          <div class="tour-countdown-container" id="tour-countdown-container" style="display: none;">
-            <div class="tour-countdown-header">
-              <span class="countdown-label">STATION DWELL & ACTION</span>
-              <span class="countdown-timer" id="tour-countdown-timer">5.0s</span>
+          <!-- Mission Status Strip -->
+          <div class="arena-status-strip">
+            <div class="status-item-main">
+              <span class="status-label">Mission status</span>
+              <span class="status-value" id="val-mission-status" role="status" aria-live="polite">System initializing, standing by</span>
             </div>
-            <div class="tour-progress-track">
-              <div class="tour-progress-fill" id="tour-countdown-bar" style="width: 100%;"></div>
+            <div class="status-item-sub">
+              <span class="status-label">Active destination</span>
+              <span class="status-value-sub" id="val-active-target">Bay 1 (Electronics)</span>
+            </div>
+          </div>
+
+          <!-- Unified Hairline-Divided Telemetry Dock -->
+          <div class="telemetry-dock" aria-label="Onboard rover sensor telemetry">
+            <div class="telemetry-cell telemetry-cell-sonar">
+              <div class="telem-header">
+                <span class="telem-label">Sonar clearance</span>
+                <span class="sonar-status-tag offline" id="sonar-status-tag">Rover offline</span>
+              </div>
+              <div class="sonar-readout-row">
+                <div class="sonar-metric">
+                  <span class="metric-val" id="val-sonar-dist">--</span>
+                  <span class="metric-unit">cm</span>
+                </div>
+                <div class="sonar-safety-level" id="sonar-safety-level">Awaiting link</div>
+              </div>
+              <div class="gauge-track" aria-hidden="true">
+                <div class="gauge-fill offline" id="sonar-gauge-bar"></div>
+              </div>
+            </div>
+
+            <div class="telemetry-cell">
+              <span class="telem-label">Rover FSM</span>
+              <span class="telem-val telem-highlight" id="val-fsm-state">Standby</span>
+              <span class="telem-sub" id="telemetry-badge">ESP32 10 Hz UDP</span>
+            </div>
+
+            <div class="telemetry-cell">
+              <span class="telem-label">Left encoder</span>
+              <span class="telem-val" id="val-enc-left">0</span>
+              <span class="telem-sub">Optical ticks</span>
+            </div>
+
+            <div class="telemetry-cell">
+              <span class="telem-label">Right encoder</span>
+              <span class="telem-val" id="val-enc-right">0</span>
+              <span class="telem-sub">Optical ticks</span>
+            </div>
+
+            <div class="telemetry-cell">
+              <span class="telem-label">Free SRAM</span>
+              <span class="telem-val" id="val-free-heap">-- KB</span>
+              <span class="telem-sub">MCU heap</span>
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- Tour Action Controls -->
-        <div class="tour-actions-row">
-          <button class="btn-action btn-tour-start" id="btn-start-tour">
-            <span class="btn-key">[T]</span>
-            <span class="btn-text">Start Warehouse Tour</span>
-          </button>
-          <button class="btn-action btn-tour-abort" id="btn-abort-tour" style="display: none;">
-            <span class="btn-key">[X]</span>
-            <span class="btn-text">Abort Tour</span>
-          </button>
+      <!-- Right Column: Unified Control Rail -->
+      <aside class="sidebar-section" aria-label="Station routing and rover controls">
+        <div class="panels">
+          <!-- Section 1: Docking Bays -->
+          <section class="panel-block" aria-labelledby="heading-bays">
+            <div class="panel-header">
+              <h2 class="card-title" id="heading-bays">Docking bays</h2>
+              <button type="button" class="btn-quiet" id="btn-reset-bays" title="Restore default warehouse station layout">Reset defaults</button>
+            </div>
+
+            <div class="bays-list" id="bays-container">
+              <!-- Populated safely via DOM APIs -->
+            </div>
+
+            <!-- Inline Custom Waypoint Row (Shown when floor is clicked) -->
+            <div class="waypoint-row" id="custom-waypoint-card" hidden>
+              <div class="custom-card-info">
+                <svg class="custom-card-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                  <circle cx="12" cy="12" r="7"></circle>
+                  <line x1="12" y1="2" x2="12" y2="6"></line>
+                  <line x1="12" y1="18" x2="12" y2="22"></line>
+                  <line x1="2" y1="12" x2="6" y2="12"></line>
+                  <line x1="18" y1="12" x2="22" y2="12"></line>
+                </svg>
+                <div>
+                  <div class="custom-card-title" id="custom-wp-name">Custom waypoint</div>
+                  <div class="custom-card-coords" id="custom-wp-coords">(450, 320)</div>
+                </div>
+              </div>
+              <button type="button" class="btn-save-bay" id="btn-save-custom-bay">Save bay</button>
+            </div>
+          </section>
+
+          <!-- Section 2: Multi-Stop Warehouse Tour -->
+          <section class="panel-block tour-section" id="tour-card" aria-labelledby="heading-tour">
+            <div class="panel-header">
+              <h2 class="card-title" id="heading-tour">Warehouse tour</h2>
+              <span class="card-badge" id="tour-badge">Ready</span>
+            </div>
+
+            <div class="tour-status-box" id="tour-status-box">
+              <div class="tour-meta-row">
+                <div class="tour-meta-left">
+                  <span class="tour-mode-label" id="tour-mode-label">Sequence ready</span>
+                  <span class="tour-step-counter" id="tour-step-counter">5 stops</span>
+                </div>
+                <label class="dwell-control" for="tour-dwell-select">
+                  <span>Dwell</span>
+                  <select id="tour-dwell-select" class="dwell-select" aria-label="Station dwell duration">
+                    <option value="3">3 s</option>
+                    <option value="5" selected>5 s</option>
+                    <option value="8">8 s</option>
+                    <option value="10">10 s</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="tour-stepper" id="tour-stepper" aria-label="Planned stop sequence">
+                <!-- Populated dynamically -->
+              </div>
+
+              <div class="tour-countdown-container" id="tour-countdown-container" hidden>
+                <div class="tour-countdown-header">
+                  <span class="countdown-label">Station dwell countdown</span>
+                  <span class="countdown-timer" id="tour-countdown-timer">5.0 s</span>
+                </div>
+                <div class="tour-progress-track" aria-hidden="true">
+                  <div class="tour-progress-fill" id="tour-countdown-bar"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tour-actions-row">
+              <button type="button" class="btn-action btn-tour-start" id="btn-start-tour">
+                <span class="btn-key" aria-hidden="true">T</span>
+                <span class="btn-text">Start warehouse tour</span>
+              </button>
+              <button type="button" class="btn-action btn-tour-abort" id="btn-abort-tour" hidden>
+                <span class="btn-key" aria-hidden="true">X</span>
+                <span class="btn-text">Abort tour</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Section 3: Fleet Control & Teleoperation -->
+          <section class="panel-block" aria-labelledby="heading-control">
+            <div class="panel-header">
+              <h2 class="card-title" id="heading-control">Fleet control</h2>
+              <span class="card-badge">Auto or manual</span>
+            </div>
+
+            <div class="actions-row">
+              <button type="button" class="btn-action btn-mode" id="btn-toggle-mode">
+                <span class="btn-key" aria-hidden="true">M</span>
+                <span class="btn-text" id="btn-mode-text">Switch to manual</span>
+              </button>
+              <button type="button" class="btn-action btn-eject" id="btn-eject-cargo">
+                <span class="btn-key" aria-hidden="true">E</span>
+                <span class="btn-text">Eject cargo</span>
+              </button>
+            </div>
+
+            <button type="button" class="btn-action btn-reset" id="btn-reset-goal">
+              <span class="btn-key" aria-hidden="true">Space</span>
+              <span class="btn-text">Emergency halt</span>
+            </button>
+
+            <div class="teleop-split">
+              <div class="teleop-dpad" id="teleop-dpad" role="group" aria-label="Manual drive directional pad">
+                <div class="dpad-row">
+                  <button type="button" class="dpad-key" data-key="w" id="key-w" aria-label="Drive forward">W</button>
+                </div>
+                <div class="dpad-row">
+                  <button type="button" class="dpad-key" data-key="a" id="key-a" aria-label="Pivot left">A</button>
+                  <button type="button" class="dpad-key" data-key="s" id="key-s" aria-label="Drive reverse">S</button>
+                  <button type="button" class="dpad-key" data-key="d" id="key-d" aria-label="Pivot right">D</button>
+                </div>
+              </div>
+
+              <dl class="shortcut-grid" aria-label="Keyboard shortcuts">
+                <dt>1-4</dt><dd>Select bay</dd>
+                <dt>WASD</dt><dd>Manual drive</dd>
+                <dt>T</dt><dd>Toggle tour</dd>
+                <dt>M</dt><dd>Auto / manual</dd>
+                <dt>E</dt><dd>Eject cargo</dd>
+                <dt>Space</dt><dd>Emergency halt</dd>
+              </dl>
+            </div>
+          </section>
         </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Native Accessible Dialog for Saving Custom Waypoint as Permanent Bay -->
+  <dialog id="save-bay-dialog" class="scada-dialog" aria-labelledby="save-bay-dialog-title">
+    <form method="dialog" class="dialog-inner" id="save-bay-form" novalidate>
+      <div class="dialog-header">
+        <h2 class="dialog-title" id="save-bay-dialog-title">Save docking bay</h2>
+        <button type="button" class="btn-quiet" id="btn-close-save-dialog" aria-label="Close dialog">Close</button>
       </div>
 
-      <!-- Card 2: Sonar Obstacle Radar & Safety -->
-      <div class="scada-card">
-        <div class="card-header">
-          <h2 class="card-title">SONAR OBSTACLE SENSOR</h2>
-          <span class="sonar-status-tag" id="sonar-status-tag">CORRIDOR CLEAR</span>
-        </div>
-        <div class="sonar-readout-row">
-          <div class="sonar-metric">
-            <span class="metric-val" id="val-sonar-dist">>300</span>
-            <span class="metric-unit">cm</span>
-          </div>
-          <div class="sonar-safety-level" id="sonar-safety-level">LAYER 0: SAFE</div>
-        </div>
-        <!-- Linear Gauge Bar -->
-        <div class="gauge-track">
-          <div class="gauge-fill" id="sonar-gauge-bar" style="width: 100%;"></div>
-        </div>
+      <div class="dialog-field">
+        <label class="dialog-label" for="input-bay-name">Station name (required)</label>
+        <input
+          type="text"
+          id="input-bay-name"
+          name="bayName"
+          class="dialog-input"
+          maxlength="40"
+          placeholder="Bay 3"
+          required
+          aria-required="true"
+          aria-describedby="save-bay-helper"
+        >
       </div>
 
-      <!-- Card 3: Rover Hardware Telemetry -->
-      <div class="scada-card">
-        <div class="card-header">
-          <h2 class="card-title">ROVER TELEMETRY (UDP 10Hz)</h2>
-          <span class="card-badge" id="telemetry-badge">ESP32 DUAL-CORE</span>
-        </div>
-        <div class="telemetry-grid">
-          <div class="telem-item">
-            <span class="telem-label">FSM STATE</span>
-            <span class="telem-val telem-highlight" id="val-fsm-state">STANDBY</span>
-          </div>
-          <div class="telem-item">
-            <span class="telem-label">ENCODER LEFT</span>
-            <span class="telem-val" id="val-enc-left">0 ticks</span>
-          </div>
-          <div class="telem-item">
-            <span class="telem-label">ENCODER RIGHT</span>
-            <span class="telem-val" id="val-enc-right">0 ticks</span>
-          </div>
-          <div class="telem-item">
-            <span class="telem-label">FREE SRAM</span>
-            <span class="telem-val" id="val-free-heap">-- KB</span>
-          </div>
-        </div>
+      <div class="dialog-field">
+        <label class="dialog-label" for="input-bay-label">Department label (optional)</label>
+        <input
+          type="text"
+          id="input-bay-label"
+          name="bayLabel"
+          class="dialog-input"
+          maxlength="24"
+          placeholder="Cold storage"
+        >
       </div>
 
-      <!-- Card 4: Action Controls & Teleoperation -->
-      <div class="scada-card">
-        <div class="card-header">
-          <h2 class="card-title">FLEET CONTROL & ACTUATION</h2>
-          <span class="card-badge">MANUAL / AUTO</span>
-        </div>
-        
-        <div class="actions-row">
-          <button class="btn-action btn-mode" id="btn-toggle-mode">
-            <span class="btn-key">[M]</span>
-            <span class="btn-text" id="btn-mode-text">Toggle Manual</span>
-          </button>
-          <button class="btn-action btn-eject" id="btn-eject-cargo">
-            <span class="btn-key">[E]</span>
-            <span class="btn-text">Eject Cargo</span>
-          </button>
-        </div>
+      <p class="dialog-helper" id="save-bay-helper" role="status">Saves the active floor waypoint to bays_config.json.</p>
 
-        <button class="btn-action btn-reset" id="btn-reset-goal">
-          <span class="btn-key">[X]</span>
-          <span class="btn-text">Emergency Halt / Reset Destination</span>
-        </button>
-
-        <!-- On-Screen Tactile D-Pad for Manual Teleop -->
-        <div class="teleop-dpad" id="teleop-dpad">
-          <div class="dpad-row">
-            <button class="dpad-key" data-key="w" id="key-w"><span>W</span></button>
-          </div>
-          <div class="dpad-row">
-            <button class="dpad-key" data-key="a" id="key-a"><span>A</span></button>
-            <button class="dpad-key" data-key="s" id="key-s"><span>S</span></button>
-            <button class="dpad-key" data-key="d" id="key-d"><span>D</span></button>
-          </div>
-        </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn-action" id="btn-cancel-save-dialog">Cancel</button>
+        <button type="submit" class="btn-action btn-dialog-primary" id="btn-confirm-save-bay">Save station</button>
       </div>
+    </form>
+  </dialog>
 
-      <!-- Footer Help & Shortcuts -->
-      <footer class="sidebar-footer">
-        <span>SHORTCUTS: [T] Tour &bull; [M] Mode &bull; [E] Eject &bull; [X] Stop &bull; [1-4] Bays &bull; [WASD] Drive</span>
-      </footer>
-
-    </aside>
-  </main>
-
-  <!-- Core Dashboard Client Scripts -->
   <script src="js/arena_canvas.js"></script>
   <script src="js/controls.js"></script>
   <script src="js/app.js"></script>
