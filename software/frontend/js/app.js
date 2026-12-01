@@ -134,13 +134,13 @@ document.addEventListener('DOMContentLoaded', () => {
   function resetTelemetryToOffline() {
     hydrateSonar(-1, false, 'STANDBY');
     const fsmEl = document.getElementById('val-fsm-state');
-    const encLEl = document.getElementById('val-enc-left');
-    const encREl = document.getElementById('val-enc-right');
+    const poseEl = document.getElementById('val-rover-pose');
+    const yawEl = document.getElementById('val-rover-yaw');
     const heapEl = document.getElementById('val-free-heap');
     const missionEl = document.getElementById('val-mission-status');
     if (fsmEl) fsmEl.textContent = 'Offline';
-    if (encLEl) encLEl.textContent = '--';
-    if (encREl) encREl.textContent = '--';
+    if (poseEl) poseEl.textContent = '--';
+    if (yawEl) yawEl.textContent = '--';
     if (heapEl) heapEl.textContent = '-- KB';
     if (missionEl) missionEl.textContent = 'Server telemetry disconnected';
   }
@@ -261,10 +261,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Sonar Clearance & Brooks Subsumption Layer State
     hydrateSonar(data.sonar_dist, hwConnected, telem.state || 'STANDBY');
 
-    // Rover Hardware Telemetry
+    // Rover Hardware & Overhead Pose Telemetry
     const fsmEl = document.getElementById('val-fsm-state');
-    const encLEl = document.getElementById('val-enc-left');
-    const encREl = document.getElementById('val-enc-right');
+    const poseEl = document.getElementById('val-rover-pose');
+    const yawEl = document.getElementById('val-rover-yaw');
     const heapEl = document.getElementById('val-free-heap');
 
     if (fsmEl) {
@@ -272,8 +272,21 @@ document.addEventListener('DOMContentLoaded', () => {
         ? (FSM_LABELS[telem.state] || telem.state || 'Standby')
         : 'Offline';
     }
-    if (encLEl) encLEl.textContent = hwConnected ? String(telem.enc_l || 0) : '--';
-    if (encREl) encREl.textContent = hwConnected ? String(telem.enc_r || 0) : '--';
+    if (poseEl) {
+      if (Array.isArray(data.rover_screen_pos) && data.rover_screen_pos.length >= 2) {
+        poseEl.textContent = `${Math.round(data.rover_screen_pos[0])}, ${Math.round(data.rover_screen_pos[1])}`;
+      } else {
+        poseEl.textContent = '--';
+      }
+    }
+    if (yawEl) {
+      if (Array.isArray(data.rover_screen_pos) && typeof data.rover_screen_angle === 'number') {
+        const deg = Math.round(data.rover_screen_angle);
+        yawEl.textContent = `${deg >= 0 ? '+' : ''}${deg}°`;
+      } else {
+        yawEl.textContent = '--';
+      }
+    }
     if (heapEl) {
       heapEl.textContent = hwConnected && telem.heap > 0
         ? `${Math.round(telem.heap / 1024)} KB`

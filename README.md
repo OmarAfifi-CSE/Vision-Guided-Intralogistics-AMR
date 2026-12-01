@@ -51,7 +51,7 @@ Modern fulfillment centers, pharmaceutical hubs, and smart factories face a brut
 
 **The Vision-Guided-Intralogistics-AMR Breakthrough:** We prove that high-performance, tape-free intralogistics can be achieved through **Asymmetric Edge-Cloud Distributed Robotics**:
 * **The Global Brain (Master Node):** A single standard overhead camera running Python and OpenCV tracks the entire arena, resolving metric coordinates $(X, Y, \theta)$ via ArUco fiducials at 30 FPS.
-* **The Agile Reflex (Slave Agent):** An accessible ESP32 microcontroller manages differential motor PWM, executes interrupt-driven optical encoder odometry, and enforces **Rodney Brooks' Subsumption Architecture** to guarantee instant, collision-free reflex braking even during severe Wi-Fi packet drops.
+* **The Agile Reflex (Slave Agent):** An accessible ESP32 microcontroller manages differential motor PWM, drives the active radar pan-servo and cargo ejector, and enforces **Rodney Brooks' Subsumption Architecture** to guarantee instant, collision-free reflex braking even during severe Wi-Fi packet drops.
 
 ---
 
@@ -124,8 +124,8 @@ Firmware on the ESP32 implements four prioritized, non-blocking competence layer
 +---------------------------------------------------------------------------------+
 ```
 
-### 3. Hardware-Level Interrupt Odometry
-Incremental slotted optical disk encoders on both drive wheels trigger hardware interrupts (`attachInterrupt`) on ESP32 GPIOs 18 and 19. This provides continuous dead-reckoning displacement feedback to maintain velocity consistency between camera frames.
+### 3. Closed-Loop Overhead Pose Feedback
+Rather than relying on drift-prone dead reckoning, the overhead camera streams absolute rover coordinates $(X, Y)$ and heading yaw $\theta$ directly to the supervisory console at 30 Hz, anchored to floor fiducial `Tag #0`. (Optional encoder interrupts on GPIOs 18 & 19 remain pre-wired in firmware with internal pull-ups for future expansion.)
 
 ### 4. Standalone Private IoT Bubble
 The rover's ESP32 broadcasts its own independent Wi-Fi Access Point (**`Vision-AMR-Rover`**), ensuring zero dependency on external routers, hotspots, or internet infrastructure during field operations.
@@ -194,8 +194,8 @@ The master station features an industrial dark-mode SCADA console built with Fas
 │             ┌────────────────────────────┴───────────────────────────┐                 │
 │             ▼                                                        ▼                 │
 │   ┌───────────────────┐                                    ┌───────────────────┐       │
-│   │  L298N H-Bridge   │                                    │  Optical Encoders │       │
-│   │  DC Drive Motors  │                                    │  (ISRs on D18/D19)│       │
+│   │  L298N H-Bridge   │                                    │  2× SG90 Servos   │       │
+│   │  DC Drive Motors  │                                    │ (Radar & Ejector) │       │
 │   └───────────────────┘                                    └───────────────────┘       │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -208,32 +208,30 @@ All components are standard commercial off-the-shelf (COTS) robotics parts readi
 
 | Component | Technical Specification | Qty | Architectural Role | Sourcing Type |
 | :--- | :--- | :---: | :--- | :--- |
-| **ESP32 DevKit V1** | 32-bit Dual Core 240 MHz, 4MB Flash, Wi-Fi | 1 | Edge controller, Subsumption FSM & local AP | Standard 30-pin or 38-pin module |
+| **ESP32 (38-Pin, CP2102)** | 32-bit Dual Core 240 MHz, 4MB Flash, Wi-Fi, Micro-USB | 1 | Edge controller, Subsumption FSM & local AP | Standard 38-pin CP2102 module |
 | **L298N Motor Driver** | Dual full H-Bridge, 2A peak per channel, 5V onboard BEC | 1 | High-current differential DC motor driver | Standard dual H-bridge module |
-| **2WD Robot Chassis** | Acrylic base, 2x TT DC gearmotors (1:48), caster wheel | 1 | Differential drive mechanical locomotion base | Common 2WD chassis kit |
-| **HC-SR04 Ultrasonic** | 2cm – 400cm acoustic sonar rangefinder, 40 kHz cycle | 1 | Layer 0 emergency reflex obstacle detection | Standard 4-pin ultrasonic sensor |
-| **SG90 Micro Servos** | 9g nylon-gear positional servo motors (4.8V – 6.0V) | 2 | 1x Ultrasonic radar pan + 1x Cargo ejector arm | Standard 9g micro servo |
-| **Optical Encoders** | 20-slot slotted disk optical interrupt sensor modules | 2 | Proprioceptive wheel tick odometry dead reckoning | Standard LM393 optical interrupters |
-| **Li-Ion Battery Pack** | 2x 18650 3.7V (7.4V nominal) with dual-slot holder | 1 | Independent motor & logic electrical power supply | 18650 protected cells |
-| **Voltage Dividers** | 1 kΩ + 2 kΩ metal film resistors (0.25W) | 4 | 5V to 3.3V logic level shifting for Echo pins | Common passive components |
-| **Sundries & Wires** | Mini breadboard, dupont jumper wires, toggle switch, hardware | 1 | Electrical harness and mechanical fastening | Standard prototyping hardware |
+| **2WD 2-Layer Wood Chassis** | Dual wood decks, 2x TT DC gearmotors, 65mm wheels, castor | 1 | Lower deck for electronics, clean top deck for ArUco | 2-layer 2WD chassis kit |
+| **HC-SR04 (3.3V–5V) + Holder** | 2cm – 400cm wide-voltage sonar rangefinder + black bracket | 1 | Layer 0 emergency reflex obstacle detection (3.3V-safe) | Wide-voltage 3.3V–5V module |
+| **SG90 Micro Servos (180°)** | 9g positional servo motors (4.8V – 6.0V, 180°) | 2 | 1x Ultrasonic radar pan + 1x Cargo ejector arm | Standard 9g 180° micro servo |
+| **Li-Ion Battery System** | 2x EVE ICR18650 (2550mAh) + 2-slot holder + GENPRO G86U2 | 1 set | High-current 7.4V motor & logic power + Smart USB charger | Original 18650 cells + charger |
+| **Passives & Wiring** | Mini breadboard, M-F/F-F/M-M jumpers, 470 µF 16V bulk cap | 1 set | Solderless harness & servo brownout suppression | Standard prototyping hardware |
 
-### ESP32 Microcontroller GPIO Pinout Mapping
+### ESP32 (38-Pin CP2102) Microcontroller GPIO Pinout Mapping
 
 ```
-ESP32 DevKit V1 Pin   Connected Component            Direction / Mode
-─────────────────────────────────────────────────────────────────────────
-GPIO 25               HC-SR04 Sonar Trigger          Output (3.3V Ping Trigger)
-GPIO 35               HC-SR04 Sonar Echo             Input  (via 1k/2k Voltage Divider)
-GPIO 13               SG90 Radar Pan Servo           PWM Output (LEDC Channel 0)
-GPIO 14               SG90 Cargo Ejector Servo       PWM Output (LEDC Channel 1)
-GPIO 26               L298N IN1 (Left Motor Fwd)     PWM Output (Speed/Direction)
-GPIO 27               L298N IN2 (Left Motor Rev)     PWM Output (Speed/Direction)
-GPIO 32               L298N IN3 (Right Motor Fwd)    PWM Output (Speed/Direction)
-GPIO 33               L298N IN4 (Right Motor Rev)    PWM Output (Speed/Direction)
-GPIO 18               Left Wheel Optical Encoder     Input (Hardware Interrupt FALLING)
-GPIO 19               Right Wheel Optical Encoder    Input (Hardware Interrupt FALLING)
-GND                   Common Ground Rail             Ground (ESP32 + L298N + Servos)
+ESP32 38-Pin          Connected Component              Direction / Mode
+───────────────────────────────────────────────────────────────────────────
+3V3                   HC-SR04 (3.3V-5V) VCC            3.3V Power (Direct, 0 resistors!)
+GPIO 25 (IO25)        HC-SR04 Sonar Trigger            Output (3.3V Ping Trigger)
+GPIO 35 (IO35)        HC-SR04 Sonar Echo               Input  (Direct 3.3V-safe Echo)
+GPIO 13 (IO13)        SG90 Radar Pan Servo             PWM Output (LEDC Timer 2, 50 Hz)
+GPIO 14 (IO14)        SG90 Cargo Ejector Servo         PWM Output (LEDC Timer 3, 50 Hz)
+GPIO 26 (IO26)        L298N IN1 (Left Motor Fwd)       PWM Output (Speed/Direction)
+GPIO 27 (IO27)        L298N IN2 (Left Motor Rev)       PWM Output (Speed/Direction)
+GPIO 32 (IO32)        L298N IN3 (Right Motor Fwd)      PWM Output (Speed/Direction)
+GPIO 33 (IO33)        L298N IN4 (Right Motor Rev)      PWM Output (Speed/Direction)
+5V / VIN              L298N 5V Output (+ 470µF Cap)    Regulated 5V Logic Power
+GND                   Common Ground Rail               Ground (Battery -, L298N, ESP32, Servos)
 ```
 
 > [!IMPORTANT]
