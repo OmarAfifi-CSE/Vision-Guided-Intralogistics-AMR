@@ -25,12 +25,17 @@
 
 **Vision-Guided-Intralogistics-AMR** is a distributed cyber-physical Autonomous Mobile Robot (AMR) platform engineered for agile industrial warehouse intralogistics. By decoupling heavy global spatial perception to an economical overhead *"Eye-in-the-Sky"* camera while retaining deterministic, low-level reflexive safety directly on an agile differential-drive ESP32 rover, **Vision-Guided-Intralogistics-AMR** delivers sub-3cm docking precision, active radar obstacle evasion, and automated multi-bay cargo dispatch at **a fraction of the capital expenditure** of traditional industrial LiDAR/Jetson platforms.
 
+> [!NOTE]
+> **📌 Team Start & Current Progress:** Software, firmware (`11/11` passing tests), and schematics are **100% ready** — only physical rover wiring & bench bring-up remain.  
+> 👉 Track remaining hands-on steps in **[`CURRENT_PROGRESS.md`](CURRENT_PROGRESS.md)** · Follow the complete numbered Arabic/English team walkthrough starting at **[`docs/00_START_HERE_ar.md`](docs/00_START_HERE_ar.md)**.
+
 ---
 
 </div>
 
 ## 📑 Table of Contents
 
+- [📌 Current Progress & Team Documentation Hub](#-current-progress--team-documentation-hub)
 - [🌟 Architectural Vision: Why Vision-Guided-Intralogistics-AMR?](#-architectural-vision-why-vision-guided-intralogistics-amr)
 - [⚖️ Problem vs. Solution: The Industrial Contrast Matrix](#️-problem-vs-solution-the-industrial-contrast-matrix)
 - [🏛️ Core Engineering Pillars](#️-core-engineering-pillars)
@@ -40,6 +45,21 @@
 - [🔬 Robotics Theory & Core Principles](#-robotics-theory--core-principles)
 - [🚀 Frictionless Quickstart Guide](#-frictionless-quickstart-guide)
 - [🤝 Contributing & Community](#-contributing--community)
+
+---
+
+## 📌 Current Progress & Team Documentation Hub
+
+| Track | Status | Entry Point |
+| :--- | :---: | :--- |
+| **Project Status & Remaining Hardware Steps** | ⏳ Hardware Assembly Next | **[`CURRENT_PROGRESS.md`](CURRENT_PROGRESS.md)** — What's done vs. exact 5 remaining hands-on steps |
+| **00. Team Roadmap & Demo-Day Runbook** | ✅ Ready | **[`docs/00_START_HERE_ar.md`](docs/00_START_HERE_ar.md)** — Start here for the numbered build order |
+| **01. Project Overview & CSE435 Syllabus Map** | ✅ Ready | **[`docs/01_project_overview_and_syllabus_ar.md`](docs/01_project_overview_and_syllabus_ar.md)** — Concept, defense mapping & real Egypt budget |
+| **02. Exact Hardware BOM, Photos & 8-Wire Guide** | ✅ Ready | **[`docs/02_hardware_bom_and_wiring_ar.md`](docs/02_hardware_bom_and_wiring_ar.md)** + **[Wiring Diagram](docs/assets/wiring_diagram.png)** + **[Photos](docs/components/)** |
+| **03. ESP32 Flashing, Python Setup & Bench Test** | ✅ Ready | **[`docs/03_firmware_and_pc_setup_ar.md`](docs/03_firmware_and_pc_setup_ar.md)** — Arduino IDE upload, servo calibration & smoke test |
+| **04. DroidCam, ArUco Markers & SCADA Controls** | ✅ Ready | **[`docs/04_camera_network_and_scada_ar.md`](docs/04_camera_network_and_scada_ar.md)** — Routerless Wi-Fi setup, HUD controls & FAQ |
+| **05. System Architecture & UDP Protocol Spec** | ✅ Ready | **[`docs/05_system_architecture_en.md`](docs/05_system_architecture_en.md)** — Coordinate transforms, FSM & packet formats |
+| **06. Brooks' Subsumption Mathematical Model** | ✅ Ready | **[`docs/06_subsumption_model_en.md`](docs/06_subsumption_model_en.md)** — Formal priority arbitration equations (`Layers 0–3`) |
 
 ---
 
@@ -216,6 +236,13 @@ All components are standard commercial off-the-shelf (COTS) robotics parts readi
 | **Li-Ion Battery System** | 2x EVE ICR18650 (2550mAh) + 2-slot holder + GENPRO G86U2 | 1 set | High-current 7.4V motor & logic power + Smart USB charger | Original 18650 cells + charger |
 | **Passives & Wiring** | Mini breadboard, M-F/F-F/M-M jumpers, 470 µF 16V bulk cap | 1 set | Solderless harness & servo brownout suppression | Standard prototyping hardware |
 
+### Complete Pin-Verified Wiring Diagram (8 Signal Wires, 0 Resistors)
+
+<div align="center">
+  <img src="docs/assets/wiring_diagram.png" alt="Vision-Guided-Intralogistics-AMR Complete ESP32 38-Pin Wiring Diagram" width="920"/>
+  <p><i>Figure 2: Pin-verified wiring schematic for ESP32 38-Pin (CP2102), L298N, HC-SR04 (3.3V-5V direct), 2× SG90 servos, 470 µF brownout filter, and 2× EVE 18650 cells.</i></p>
+</div>
+
 ### ESP32 (38-Pin CP2102) Microcontroller GPIO Pinout Mapping
 
 ```
@@ -246,9 +273,9 @@ GND                   Common Ground Rail               Ground (Battery -, L298N,
 | **Non-Holonomic Kinematics** | Differential Drive Kinematics ($v, \omega$) | Kinematic translation from planar heading error to differential left/right PWM motor duty cycles. |
 | **Distributed Asymmetric Computing** | Master-Slave Edge Partitioning | Heavy image homography & path calculation isolated on PC; time-critical reflex loops locked on bare-metal MCU. |
 | **Subsumption Behavioral Layering** | Rodney Brooks (1986, 1990) | Prioritized competence layers where fast reflex inhibition suppresses higher-level waypoint tracking. |
-| **Sense-Plan-Act Paradigm** | Cybernetic Closed-Loop Control | High-frequency closed loop: Overhead Camera Pose $\rightarrow$ Discrete PD Guidance $\rightarrow$ Actuator Command Execution. |
-| **Exteroceptive vs. Proprioceptive Sensing** | Sensory Hierarchy in Robotics | External overhead vision & ultrasonic sonar paired with internal wheel optical encoders for dead reckoning. |
-| **Odometry Dead Reckoning** | Incremental Optical Interrupters | Slotted disk hardware interrupts measuring wheel ticks to maintain straight-line stability between camera frames. |
+| **Sense-Plan-Act Paradigm** | Cybernetic Closed-Loop Control | High-frequency closed loop: Overhead Camera Pose $\rightarrow$ Hysteresis Heading Guidance $\rightarrow$ Actuator Command Execution. |
+| **Global vs. Local Sensing** | Sensory Hierarchy in Robotics | Overhead camera (`Global Sensor` in arena frame) paired with onboard pan-mounted `HC-SR04` sonar (`Local Sensor` in rover body frame). |
+| **Ground Anchor Registration** | 2D Rigid-Body Transformation | Floor-mounted `ArUco ID 0` anchors all warehouse bays in world coordinates, preventing layout drift under camera vibration. |
 
 ---
 
@@ -257,51 +284,52 @@ GND                   Common Ground Rail               Ground (Battery -, L298N,
 ### Prerequisites
 * **Operating System:** Windows 10/11, macOS, or Linux.
 * **Python Runtime:** Python 3.9, 3.10, 3.11, 3.12, or 3.13.
-* **Arduino IDE:** With the **ESP32 board package** (`esp32` by Espressif) and **ESP32Servo** library installed.
+* **Arduino IDE:** With the **ESP32 board package** (`esp32` by Espressif) and **`ESP32Servo`** library installed.
 
 ---
 
 ### Step 1: Flash ESP32 Mobile Rover Firmware
+> [!WARNING]
+> **Disconnect the 18650 battery pack before plugging Micro-USB into your laptop!**
+
 1. Open [`firmware/slave_amr_controller/slave_amr_controller.ino`](firmware/slave_amr_controller/slave_amr_controller.ino) in Arduino IDE.
-2. Select Board: **`ESP32 Dev Module`** and choose your target USB COM port.
-3. Click **Upload**.
-4. Once flashed, the ESP32 automatically broadcasts its private Wi-Fi network:
+2. Select Board: **`ESP32 Dev Module`** and choose the `CP2102` USB COM port.
+3. Click **Upload**, then unplug Micro-USB before powering the battery pack.
+4. Once powered, the ESP32 automatically broadcasts its standalone Wi-Fi network:
    * **SSID:** `Vision-AMR-Rover`
    * **Password:** `12345678`
 
 ---
 
 ### Step 2: Print Optical Fiducial Markers
-Run the asset generator to produce the clean printable sheet:
-```bash
-python software/assets/generate_aruco_tag.py
-```
-Open [`software/assets/aruco_markers_printable_sheet.png`](software/assets/aruco_markers_printable_sheet.png) and print on an A4 sheet.  
-Make **one scissors cut down the middle**:
-* **Tag #42:** Mount flat on the roof of the robot chassis.
-* **Tag #0:** Place flat on the floor as the warehouse world coordinate origin $(0, 0)$.
+[`software/assets/aruco_markers_printable_sheet.png`](software/assets/aruco_markers_printable_sheet.png) is already generated and ready to print (or regenerate it with `python software/assets/generate_aruco_tag.py`).  
+Print on matte A4 paper and make **one scissors cut down the middle** (leaving a white border around each square):
+* **Tag #42:** Mount flat on the **Upper Wood Deck** of the 2-layer robot chassis.
+* **Tag #0:** Tape flat on the arena floor corner as the warehouse world coordinate origin $(0, 0)$.
 
 <div align="center">
   <img src="software/assets/aruco_markers_printable_sheet.png" alt="ArUco Markers Sheet" width="600"/>
-  <p><i>Figure 2: Clean side-by-side printable calibration sheet with single center cutline.</i></p>
+  <p><i>Figure 3: Clean side-by-side printable calibration sheet with single center cutline.</i></p>
 </div>
 
 ---
 
-### Step 3: Launch the Master Station
-1. Connect your laptop's Wi-Fi to **`Vision-AMR-Rover`** (Password: `12345678`).
-2. Open a terminal in `software/` and install dependencies:
+### Step 3: Launch the Master Station & Run Tests
+1. Connect both your **laptop** and your **overhead DroidCam phone** to **`Vision-AMR-Rover`** (Password: `12345678` — no external router or internet required!).
+2. From the repository root, install dependencies and verify the automated test suite:
    ```bash
-   pip install -r requirements.txt
+   pip install -r software/requirements.txt
+   python -m unittest discover -s software/tests -v
    ```
-3. Launch the unified master application:
+3. Launch the unified master application (pass your DroidCam IP once to auto-save it in `software/camera_config.txt`, or omit it to reuse the saved source):
    ```bash
-   python main.py
+   python software/main.py http://192.168.4.2:4747/video
    ```
-4. The application automatically starts the FastAPI server and launches your default web browser at `http://127.0.0.1:8000`:
-   * Select any storage bay (`Loading Dock`, `Bay 1`, `Bay 2`, `Inspection Dock`) to initiate autonomous navigation.
-   * Drag any bay on the canvas to reconfigure the layout dynamically.
-   * Use keyboard keys `W, A, S, D` for instant manual override.
+4. The application starts the FastAPI backend and opens the SCADA Console at `http://127.0.0.1:8000`:
+   * Press `1–4` (or click a bay) to dispatch the rover autonomously and trigger cargo ejection on arrival.
+   * Press `T` to run the multi-stop **Warehouse Tour** (`Loading Dock → Inspection → Bay 1 → Bay 2 → Loading Dock`).
+   * Drag any bay on the canvas to adjust layout live (persisted automatically to `bays_config.json`).
+   * Use `W, A, S, D` for manual teleop, `E` to test cargo ejection, and `Space` for immediate emergency halt.
 
 ---
 
