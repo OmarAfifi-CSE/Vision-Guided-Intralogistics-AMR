@@ -117,6 +117,7 @@ class ArenaCanvas {
     this.canvas.addEventListener('pointerup', (e) => this.handlePointerUp(e));
     this.canvas.addEventListener('pointercancel', (e) => this.cancelActiveDrag(e));
     this.canvas.addEventListener('lostpointercapture', (e) => this.cancelActiveDrag(e));
+    this.canvas.addEventListener('contextmenu', (e) => this.handleContextMenu(e));
     this.canvas.addEventListener('pointerleave', () => {
       if (!this.draggingBay) {
         this.hoveredBay = null;
@@ -328,6 +329,30 @@ class ArenaCanvas {
     this.canvas.style.cursor = this.hoveredBay ? 'grab' : 'crosshair';
   }
 
+  handleContextMenu(e) {
+    e.preventDefault();
+    const { x, y } = this.getCanvasCoords(e);
+    if (x < 0 || x > this.width || y < 0 || y > this.height) return;
+    this.toggleObstacleZone(x, y);
+  }
+
+  toggleObstacleZone(x, y) {
+    const cx = Math.max(20, Math.min(this.width - 20, x));
+    const cy = Math.max(20, Math.min(this.height - 20, y));
+    fetch('/api/obstacle_zone', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ screen_x: cx, screen_y: cy })
+    })
+      .then(async (res) => {
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok || payload.status !== 'ok') {
+          throw new Error(payload.message || 'Could not update obstacle zone.');
+        }
+      })
+      .catch((err) => this.onError(err.message || 'Failed to toggle obstacle zone.'));
+  }
+
   setCustomWaypoint(x, y) {
     const cx = Math.max(20, Math.min(this.width - 20, x));
     const cy = Math.max(20, Math.min(this.height - 20, y));
@@ -362,6 +387,7 @@ class ArenaCanvas {
 
     this.drawGroundAnchor();
     this.drawTourLegs();
+    this.drawObstacles();
     this.drawBays();
     this.drawCustomWaypoint();
     this.drawRover();
@@ -581,6 +607,49 @@ class ArenaCanvas {
     this.ctx.restore();
   }
 
+  drawObstacles() {
+    if (!Array.isArray(this.state.obstacles) || this.state.obstacles.length === 0) return;
+
+    this.ctx.save();
+    for (const obs of this.state.obstacles) {
+      if (!obs || typeof obs.x !== 'number' || typeof obs.y !== 'number') continue;
+      const ox = obs.x;
+      const oy = obs.y;
+      const r = obs.radius || 52;
+      const pulse = this.prefersReducedMotion ? 0 : Math.sin(this.pulsePhase * 2.2) * 3;
+
+      // Soft translucent hazard footprint
+      this.ctx.beginPath();
+      this.ctx.arc(ox, oy, r, 0, Math.PI * 2);
+      this.ctx.fillStyle = 'rgba(229, 111, 93, 0.16)';
+      this.ctx.fill();
+
+      // Dashed outer avoidance boundary
+      this.ctx.beginPath();
+      this.ctx.setLineDash([6, 4]);
+      this.ctx.arc(ox, oy, r + 6 + pulse, 0, Math.PI * 2);
+      this.ctx.strokeStyle = this.colors.bad;
+      this.ctx.lineWidth = 1.5;
+      this.ctx.stroke();
+      this.ctx.setLineDash([]);
+
+      // Inner X hazard center mark
+      this.ctx.beginPath();
+      this.ctx.moveTo(ox - 7, oy - 7);
+      this.ctx.lineTo(ox + 7, oy + 7);
+      this.ctx.moveTo(ox + 7, oy - 7);
+      this.ctx.lineTo(ox - 7, oy + 7);
+      this.ctx.strokeStyle = this.colors.bad;
+      this.ctx.lineWidth = 2;
+      this.ctx.stroke();
+
+      const tag = obs.source === 'manual' ? 'OBS · MAP' : 'OBS · SONAR';
+      const labelY = oy < 44 ? oy + r + 16 : oy - r - 14;
+      this.drawTagPill(tag, ox, labelY, this.colors.bad, this.colors.badSoft);
+    }
+    this.ctx.restore();
+  }
+
   drawCustomWaypoint() {
     if (!this.state.custom_waypoint) return;
     const [wx, wy] = this.state.custom_waypoint;
@@ -720,28 +789,68 @@ class ArenaCanvas {
       this.drawDwellRing(targetX, targetY, this.state.dwell_remaining, this.state.dwell_total);
     }
 
+    const detour = Array.isArray(this.state.detour_coords) && this.state.detour_coords.length === 2
+      ? this.state.detour_coords
+      : null;
+
     this.ctx.save();
-    this.ctx.setLineDash([7, 5]);
-    this.ctx.lineDashOffset = this.prefersReducedMotion ? 0 : -this.pulsePhase * 7;
-    this.ctx.strokeStyle = isDwelling ? this.colors.accent : this.colors.cool;
-    this.ctx.lineWidth = 1.75;
+    if (detour && !isDwelling) {
+      const [dx, dy] = detour;
 
-    this.ctx.beginPath();
-    this.ctx.moveTo(rx, ry);
-    this.ctx.lineTo(targetX, targetY);
-    this.ctx.stroke();
+      // 1. Active Bypass Leg (Rover -> Detour Waypoint in amber)
+      this.ctx.setLineDash([7, 5]);
+      this.ctx.lineDashOffset = this.prefersReducedMotion ? 0 : -this.pulsePhase * 7;
+      this.ctx.strokeStyle = this.colors.accent;
+      this.ctx.lineWidth = 2;
+      this.ctx.beginPath();
+      this.ctx.moveTo(rx, ry);
+      this.ctx.lineTo(dx, dy);
+      this.ctx.stroke();
 
-    const midX = (rx + targetX) / 2;
-    const midY = (ry + targetY) / 2;
-    const distPx = Math.round(Math.hypot(targetX - rx, targetY - ry));
-    this.ctx.setLineDash([]);
-    this.drawTagPill(
-      `${distPx} px`,
-      midX,
-      midY,
-      isDwelling ? this.colors.accent : this.colors.cool,
-      isDwelling ? this.colors.accentSoft : this.colors.coolSoft
-    );
+      // 2. Continuation Leg (Detour Waypoint -> Final Station)
+      this.ctx.setLineDash([4, 6]);
+      this.ctx.strokeStyle = this.colors.coolSoft;
+      this.ctx.lineWidth = 1.5;
+      this.ctx.beginPath();
+      this.ctx.moveTo(dx, dy);
+      this.ctx.lineTo(targetX, targetY);
+      this.ctx.stroke();
+
+      // 3. Bypass Node Ring & Label
+      this.ctx.setLineDash([]);
+      this.ctx.beginPath();
+      this.ctx.arc(dx, dy, 11, 0, Math.PI * 2);
+      this.ctx.fillStyle = this.colors.accentSoft;
+      this.ctx.fill();
+      this.ctx.strokeStyle = this.colors.accent;
+      this.ctx.lineWidth = 1.75;
+      this.ctx.stroke();
+
+      const detLabelY = dy < 40 ? dy + 24 : dy - 22;
+      this.drawTagPill('Bypass', dx, detLabelY, this.colors.accent, this.colors.accentSoft);
+    } else {
+      this.ctx.setLineDash([7, 5]);
+      this.ctx.lineDashOffset = this.prefersReducedMotion ? 0 : -this.pulsePhase * 7;
+      this.ctx.strokeStyle = isDwelling ? this.colors.accent : this.colors.cool;
+      this.ctx.lineWidth = 1.75;
+
+      this.ctx.beginPath();
+      this.ctx.moveTo(rx, ry);
+      this.ctx.lineTo(targetX, targetY);
+      this.ctx.stroke();
+
+      const midX = (rx + targetX) / 2;
+      const midY = (ry + targetY) / 2;
+      const distPx = Math.round(Math.hypot(targetX - rx, targetY - ry));
+      this.ctx.setLineDash([]);
+      this.drawTagPill(
+        `${distPx} px`,
+        midX,
+        midY,
+        isDwelling ? this.colors.accent : this.colors.cool,
+        isDwelling ? this.colors.accentSoft : this.colors.coolSoft
+      );
+    }
     this.ctx.restore();
   }
 

@@ -88,6 +88,15 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Vision-Guided-Intralogistics-AMR Supervisory Station", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def disable_static_ui_cache(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.endswith((".html", ".css", ".js")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
+
+
 @app.get("/api/health")
 def api_health():
     return {
@@ -171,6 +180,8 @@ async def websocket_telemetry(websocket: WebSocket):
                 "has_target": wms_state.get("has_target", False),
                 "target_coords": list(wms_state["target_coords"]) if wms_state.get("target_coords") else None,
                 "custom_waypoint": list(wms_state["custom_waypoint"]) if wms_state.get("custom_waypoint") else None,
+                "detour_coords": list(wms_state["detour_coords"]) if wms_state.get("detour_coords") else None,
+                "obstacles": wms_state.get("obstacles", []),
                 "bays": bays_dict,
                 "nav_status": wms_state.get("mission_status"),
                 "manual_mode": not wms_state.get("autonomous_mode", True),
@@ -229,6 +240,27 @@ async def api_custom_waypoint(request: Request):
 
     clamped = wms.set_custom_waypoint(coords[0], coords[1])
     return {"status": "ok", "waypoint": list(clamped)}
+
+
+@app.post("/api/obstacle_zone")
+async def api_obstacle_zone(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"status": "error", "message": "Invalid JSON body."}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"status": "error", "message": "Expected JSON object."}, status_code=400)
+
+    if body.get("clear") is True:
+        removed = wms.clear_obstacles()
+        return {"status": "ok", "action": "cleared", "removed": removed, "obstacles": []}
+
+    coords = _parse_int_coords(body)
+    if coords is None:
+        return JSONResponse({"status": "error", "message": "Invalid obstacle coordinates."}, status_code=400)
+
+    action, obstacles = wms.toggle_obstacle(coords[0], coords[1])
+    return {"status": "ok", "action": action, "obstacles": obstacles}
 
 
 @app.post("/api/save_bay")

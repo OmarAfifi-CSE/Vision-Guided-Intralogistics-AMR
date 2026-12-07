@@ -1,20 +1,20 @@
 <div align="center">
 
 # 🤖 Vision-Guided-Intralogistics-AMR
+
 ### *Distributed Vision-Guided Autonomous Mobile Robot for Smart Intralogistics*
 
 [![Python](https://img.shields.io/badge/Python-3.9_|_3.10_|_3.11_|_3.12_|_3.13-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![Backend](https://img.shields.io/badge/Backend-FastAPI_Async-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Computer Vision](https://img.shields.io/badge/Vision-OpenCV_ArUco_30FPS-5C3EE8?style=flat-square&logo=opencv&logoColor=white)](https://opencv.org/)
-[![Microcontroller](https://img.shields.io/badge/Hardware-ESP32_Dual--Core_240MHz-E7352C?style=flat-square&logo=espressif&logoColor=white)](https://www.espressif.com/)
-[![Architecture](https://img.shields.io/badge/Architecture-Brooks'_Subsumption-008080?style=flat-square&logo=diagram-project&logoColor=white)](https://en.wikipedia.org/wiki/Subsumption_architecture)
+[![Backend](https://img.shields.io/badge/Backend-FastAPI_%2B_WebSockets-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Vision](https://img.shields.io/badge/Vision-OpenCV_ArUco_30FPS-5C3EE8?style=flat-square&logo=opencv&logoColor=white)](https://opencv.org/)
+[![Firmware](https://img.shields.io/badge/Firmware-ESP32_Dual--Core_240MHz-E7352C?style=flat-square&logo=espressif&logoColor=white)](https://www.espressif.com/)
+[![Architecture](https://img.shields.io/badge/Architecture-Brooks'_Subsumption_L0–L3-0F766E?style=flat-square)](#3-system-architecture--dataflow-pipeline)
 
-[![Docking Accuracy](https://img.shields.io/badge/Docking_Precision-Sub--3cm-2ECC71?style=flat-square&logo=target&logoColor=white)](#)
-[![Reflex Latency](https://img.shields.io/badge/Reflex_Safety-<50ms_Emergency_Halt-E74C3C?style=flat-square&logo=shield&logoColor=white)](#)
-[![Hardware Architecture](https://img.shields.io/badge/Hardware-COTS_Components_(Accessible)-F39C12?style=flat-square&logo=cpu&logoColor=white)](#)
-[![Floor Tape](https://img.shields.io/badge/Floor_Guides-Zero_Tape_(100%25_Agile)-3498DB?style=flat-square&logo=tape&logoColor=white)](#)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](https://github.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+[![Docking Accuracy](https://img.shields.io/badge/Docking_Precision-Sub--3cm-16A34A?style=flat-square)](#2-problem-vs-solution-the-industrial-contrast-matrix)
+[![Reflex Safety](https://img.shields.io/badge/Layer_0_Reflex-<50ms_Hardware_Halt-DC2626?style=flat-square)](#3-system-architecture--dataflow-pipeline)
+[![Power Design](https://img.shields.io/badge/Power-Dual--Rail_7.4V_%2B_5V_3A_Buck-EA580C?style=flat-square)](#6-electrical-power-budget-brownout-analysis--untethered-power)
+[![Tests](https://img.shields.io/badge/Tests-15_Unit_%26_API_Passing-2563EB?style=flat-square)](#9-quickstart--verification)
+[![License: MIT](https://img.shields.io/badge/License-MIT-334155?style=flat-square)](LICENSE)
 
 <br/>
 
@@ -23,322 +23,454 @@
 
 <br/>
 
-**Vision-Guided-Intralogistics-AMR** is a distributed cyber-physical Autonomous Mobile Robot (AMR) platform engineered for agile industrial warehouse intralogistics. By decoupling heavy global spatial perception to an economical overhead *"Eye-in-the-Sky"* camera while retaining deterministic, low-level reflexive safety directly on an agile differential-drive ESP32 rover, **Vision-Guided-Intralogistics-AMR** delivers sub-3cm docking precision, active radar obstacle evasion, and automated multi-bay cargo dispatch at **a fraction of the capital expenditure** of traditional industrial LiDAR/Jetson platforms.
-
-> [!NOTE]
-> **📌 Team Start & Current Progress:** Software, firmware (`11/11` passing tests), and schematics are **100% ready** — only physical rover wiring & bench bring-up remain.  
-> 👉 Track remaining hands-on steps in **[`CURRENT_PROGRESS.md`](CURRENT_PROGRESS.md)** · Follow the complete numbered Arabic/English team walkthrough starting at **[`docs/00_START_HERE_ar.md`](docs/00_START_HERE_ar.md)**.
-
----
+**Vision-Guided-Intralogistics-AMR** is a distributed cyber-physical Autonomous Mobile Robot (AMR) platform engineered for tape-free smart warehouse intralogistics. By offloading global spatial localization to an economical overhead *"Eye-in-the-Sky"* camera (`OpenCV ArUco @ 30 FPS`) while locking deterministic, sub-50 ms reflexive collision avoidance directly onto a bare-metal **ESP32** differential-drive rover via **Rodney Brooks' Subsumption Architecture**, the platform delivers sub-3 cm docking accuracy, sensor-fusion obstacle bypass, active 180° ultrasonic radar escape, and automated multi-bay cargo dispatch using 100% commercial off-the-shelf (COTS) hardware.
 
 </div>
 
+---
+
 ## 📑 Table of Contents
 
-- [📌 Current Progress & Team Documentation Hub](#-current-progress--team-documentation-hub)
-- [🌟 Architectural Vision: Why Vision-Guided-Intralogistics-AMR?](#-architectural-vision-why-vision-guided-intralogistics-amr)
-- [⚖️ Problem vs. Solution: The Industrial Contrast Matrix](#️-problem-vs-solution-the-industrial-contrast-matrix)
-- [🏛️ Core Engineering Pillars](#️-core-engineering-pillars)
-- [📊 Interactive SCADA Operations Dashboard](#-interactive-scada-operations-dashboard)
-- [📐 Complete System Architecture & Dataflow Pipeline](#-complete-system-architecture--dataflow-pipeline)
-- [🧰 Hardware Bill of Materials (BOM) & Electrical Pinouts](#-hardware-bill-of-materials-bom--electrical-pinouts)
-- [🔬 Robotics Theory & Core Principles](#-robotics-theory--core-principles)
-- [🚀 Frictionless Quickstart Guide](#-frictionless-quickstart-guide)
-- [🤝 Contributing & Community](#-contributing--community)
+1. [Architectural Vision](#-1-architectural-vision)
+2. [Problem vs. Solution: The Industrial Contrast Matrix](#️-2-problem-vs-solution-the-industrial-contrast-matrix)
+3. [System Architecture & Dataflow Pipeline](#-3-system-architecture--dataflow-pipeline)
+4. [Interactive SCADA Operations Console](#-4-interactive-scada-operations-console)
+5. [Full Electrical Wiring Schematic & Pinout Specification](#-5-full-electrical-wiring-schematic--pinout-specification)
+6. [Electrical Power Budget, Brownout Analysis & Untethered Power](#-6-electrical-power-budget-brownout-analysis--untethered-power)
+7. [Hardware Bill of Materials (BOM) & Visual Component Gallery](#-7-hardware-bill-of-materials-bom--visual-component-gallery)
+8. [Repository Structure](#-8-repository-structure)
+9. [Quickstart & Verification](#-9-quickstart--verification)
+10. [Robotics Theory & Engineering Principles](#-10-robotics-theory--engineering-principles)
+11. [Contributing & License](#-11-contributing--license)
 
 ---
 
-## 📌 Current Progress & Team Documentation Hub
+## 🌟 1. Architectural Vision
 
-| Track | Status | Entry Point |
-| :--- | :---: | :--- |
-| **Project Status & Remaining Hardware Steps** | ⏳ Hardware Assembly Next | **[`CURRENT_PROGRESS.md`](CURRENT_PROGRESS.md)** — What's done vs. exact 5 remaining hands-on steps |
-| **00. Team Roadmap & Demo-Day Runbook** | ✅ Ready | **[`docs/00_START_HERE_ar.md`](docs/00_START_HERE_ar.md)** — Start here for the numbered build order |
-| **01. Project Overview & CSE435 Syllabus Map** | ✅ Ready | **[`docs/01_project_overview_and_syllabus_ar.md`](docs/01_project_overview_and_syllabus_ar.md)** — Concept, defense mapping & real Egypt budget |
-| **02. Exact Hardware BOM, Photos & 8-Wire Guide** | ✅ Ready | **[`docs/02_hardware_bom_and_wiring_ar.md`](docs/02_hardware_bom_and_wiring_ar.md)** + **[Wiring Diagram](docs/assets/wiring_diagram.png)** + **[Photos](docs/components/)** |
-| **03. ESP32 Flashing, Python Setup & Bench Test** | ✅ Ready | **[`docs/03_firmware_and_pc_setup_ar.md`](docs/03_firmware_and_pc_setup_ar.md)** — Arduino IDE upload, servo calibration & smoke test |
-| **04. DroidCam, ArUco Markers & SCADA Controls** | ✅ Ready | **[`docs/04_camera_network_and_scada_ar.md`](docs/04_camera_network_and_scada_ar.md)** — Routerless Wi-Fi setup, HUD controls & FAQ |
-| **05. System Architecture & UDP Protocol Spec** | ✅ Ready | **[`docs/05_system_architecture_en.md`](docs/05_system_architecture_en.md)** — Coordinate transforms, FSM & packet formats |
-| **06. Brooks' Subsumption Mathematical Model** | ✅ Ready | **[`docs/06_subsumption_model_en.md`](docs/06_subsumption_model_en.md)** — Formal priority arbitration equations (`Layers 0–3`) |
+Modern fulfillment centers, pharmaceutical depots, and research labs face a sharp operational divide:
 
----
+- **Legacy Magnetic-Tape AGVs** are cheap per vehicle, yet physically chained to painted lines or buried inductive wires—any warehouse layout change forces floor stripping and facility downtime.
+- **Commercial Onboard-SLAM AMRs** navigate freely without tape, yet pack costly multi-layer 2D/3D LiDAR scanners, industrial IMUs, and power-hungry edge GPUs (e.g., Jetson Orin) onto every individual rover.
 
-## 🌟 Architectural Vision: Why Vision-Guided-Intralogistics-AMR?
+**Our Asymmetric Edge–Cloud Partitioning Approach** resolves this tradeoff cleanly:
 
-Modern fulfillment centers, pharmaceutical hubs, and smart factories face a brutal technological tradeoff:
-1. **Traditional AGVs (Automated Guided Vehicles):** Inexpensive but chained to magnetic floor tape or painted tracks. Reconfiguring factory floor bays requires destructive re-taping and catastrophic downtime.
-2. **High-End Commercial AMRs:** Completely tape-free, but require massive capital expenditure per unit due to multi-layer LiDAR scanners, industrial IMUs, and power-hungry GPU compute modules (e.g., NVIDIA Jetson Orin), creating a barrier for small-to-medium enterprises (SMEs) and research labs.
-
-**The Vision-Guided-Intralogistics-AMR Breakthrough:** We prove that high-performance, tape-free intralogistics can be achieved through **Asymmetric Edge-Cloud Distributed Robotics**:
-* **The Global Brain (Master Node):** A single standard overhead camera running Python and OpenCV tracks the entire arena, resolving metric coordinates $(X, Y, \theta)$ via ArUco fiducials at 30 FPS.
-* **The Agile Reflex (Slave Agent):** An accessible ESP32 microcontroller manages differential motor PWM, drives the active radar pan-servo and cargo ejector, and enforces **Rodney Brooks' Subsumption Architecture** to guarantee instant, collision-free reflex braking even during severe Wi-Fi packet drops.
+- **Master Supervisory Station (PC — Global Perception & Fleet WMS):** A single elevated smartphone or USB camera running `OpenCV` tracks the entire floor at **30 FPS**, locking bay coordinates to a physical floor fiducial (`ArUco ID 0`) and tracking the rover's real-time pose $(x, y, \theta)$ via a dorsal fiducial (`ArUco ID 42`). A FastAPI + WebSocket SCADA console executes hysteresis heading control, symmetric minimum-cost sensor-fusion obstacle detouring, smart reverse docking, and automated multi-stop warehouse tours.
+- **Slave Mobile Rover (ESP32 — Deterministic Reflexes & Actuation):** A dual-core 240 MHz ESP32 runs a strictly non-blocking 11-state **Brooks Subsumption FSM** with an 8-second hardware Task Watchdog, 400 ms deadman failsafe, 20 Hz EMA-filtered ultrasonic safety layer (`< 18 cm` hardware brake), symmetric widest-corridor 180° pan-radar escape, and servo-actuated cargo unloading with UDP delivery acknowledgment (`ACK_PAYLOAD_DELIVERED`).
 
 ---
 
-## ⚖️ Problem vs. Solution: The Industrial Contrast Matrix
+## ⚖️ 2. Problem vs. Solution: The Industrial Contrast Matrix
 
 <table width="100%">
 <tr>
 <td width="50%" valign="top">
 
-### ⚠️ The Broken Status Quo (Industry Traps)
+### ⚠️ Industry Failure Modes & Embedded Traps
 
-* **The Magnetic Floor Tape Trap (AGVs):**  
-  Vehicles are physically locked to static floor tape. Floor expansion or bay relocations require days of physical stripping, repainting, and facility shutdown.
-* **The Heavy Onboard Hardware Cost Wall (LiDAR AMRs):**  
-  Over-engineering onboard perception with heavy LiDAR and GPU accelerators inflates unit complexity, power consumption, and maintenance overhead.
-* **The Centralized Network Latency Hazard:**  
-  Monolithic cloud-planned robots suffer from network lag: when Wi-Fi latency spikes, the robot fails to halt before crashing into sudden moving obstacles.
-* **The Blind Dead-End Trap:**  
-  Single-point ultrasonic sensors suffer from narrow acoustic cone blind spots, leading to robots getting trapped in narrow corners or corridor dead-ends.
+- **The Magnetic Floor-Tape Lock-In:**  
+  Traditional AGVs follow rigid floor tracks. Adding a new storage bay requires halting operations and physically relaying floor infrastructure.
+- **The Onboard LiDAR / GPU Cost Wall:**  
+  Mounting expensive 360° LiDAR and high-wattage SBCs onto every light-duty rover balloons BOM cost, battery drain, and mechanical complexity.
+- **The Network-Latency Collision Hazard:**  
+  Centralized cloud/PC controllers cannot guarantee timely braking when Wi-Fi jitter spikes or an operator steps directly in front of the robot.
+- **The Single-Cone Dead-End Trap:**  
+  Fixed forward ultrasonic sensors cannot tell which side of an obstacle is open, leaving robots oscillating or stalled in tight corridors.
+- **The L298N `78M05` Brownout Reset Trap:**  
+  Powering an ESP32 and dual SG90 servos off an L298N's onboard 500 mA linear `78M05` causes sudden voltage collapse and MCU brownout reboots during motor/Wi-Fi/servo surges.
 
 </td>
 <td width="50%" valign="top">
 
-### ✅ The Vision-Guided-Intralogistics-AMR Solution (Architectural Antidotes)
+### ✅ Architectural Antidotes Built Into This Platform
 
-* **Tape-Free Optical Planar Homography:**  
-  Decouples spatial mapping to an elevated camera. Redefining warehouse storage bays is done in seconds via interactive web drag-and-drop.
-* **Extreme Hardware Democratization (COTS Accessibility):**  
-  The mobile rover is manufactured completely from commercial off-the-shelf (COTS) components, making the platform easily reproducible by makers, researchers, and developers worldwide.
-* **Rodney Brooks' Subsumption Invariance:**  
-  Low-level safety reflexes (Layer 0) execute on bare-metal firmware (<50ms response), asynchronously suppressing global trajectory vectors upon hazard proximity.
-* **Active 180° Radar Pan-Servo Sweep:**  
-  An articulated pan-servo sweeps the acoustic transducer across 45°, 90°, and 135° to actively evaluate corridor clearance and escape dead ends.
+- **Tape-Free Optical Ground-Anchor Localization:**  
+  `ArUco ID 0` anchors all storage bays in rigid-body world coordinates; operators add, drag, or delete stations live on the SCADA floor map in seconds.
+- **100% COTS Asymmetric Hardware Democratization:**  
+  Heavy vision runs once on a standard laptop; the rover requires only an ESP32, L298N, HC-SR04, two SG90 micro servos, and a 2WD chassis.
+- **Bare-Metal Brooks Subsumption Invariance:**  
+  Layer 0 ultrasonic inhibition (`< 18 cm`) executes directly on the ESP32 in `< 50 ms`, suppressing PC UDP vectors independently of Wi-Fi latency.
+- **Symmetric Sensor-Fusion + Active 180° Radar Escape:**  
+  Early sonar alerts (`<= 28 cm`) project obstacle zones onto the SCADA map for geometric shortest-path detours, backed up by ESP32's 155°/25° symmetric radar sweep.
+- **Dual-Rail 7.4V / 5V 3A Buck Power + `470µF` Decoupling:**  
+  Decouples motor current from the logic/servo rail via an isolated switching buck converter, bulk capacitance, and firmware servo PWM auto-release.
 
 </td>
 </tr>
 </table>
 
-### 🧭 The 3-Column Operational Experience Matrix
+### 🧭 Operational Scenarios & Enforced Invariants
 
-| Operational Scenario | Real-World Physical Behavior | What You Control (Underlying Invariants) |
+| Operational Scenario | Real-World Physical Behavior | Enforced Control & Safety Invariants |
 | :--- | :--- | :--- |
-| **Normal Bay Transit** | Rover accelerates smoothly along heading vector toward target storage bay. | Closed-loop hysteresis angular steering (> 22° enter / < 12° exit) at 30 Hz UDP. |
-| **Sudden Dynamic Intrusion** | Pedestrian or rogue object enters path; rover halts dead in its tracks (<50 ms). | Hardware Layer 0 inhibitor disengages L298N H-bridge independently of master PC. |
-| **Dead-End Obstacle Encounter** | Persistent blockage triggers autonomous 180° pan-servo radar sweep to find clear corridor. | Layer 1 active sweep evaluates left vs. right spatial clearance depth. |
-| **Terminal Bay Docking** | Rover aligns with bay, halts inside 3 cm radius, and triggers servo cargo drop. | Layer 3 Euclidean threshold ($e_d < 38\text{ px}$), actuating SG90 dispenser arm 90°. |
+| **Normal Multi-Bay Transit** | Rover aligns heading smoothly and cruises straight to the selected storage bay. | Hysteresis steering (`> 22°` enter turn, `< 15°` exit) + pulse-and-settle anti-blur braking over 30 Hz UDP. |
+| **Proactive Obstacle Detour** | Rover detects an obstacle early (`<= 28 cm`) or approaches an operator-marked floor hazard and smoothly arcs around it. | Sensor-fusion projects the sonar hit onto the arena map; WMS selects the symmetric minimum-cost Left/Right bypass (clearance + shortest total route + wall margin). |
+| **Sudden Dynamic Intrusion** | A hand, box, or pedestrian appears directly ahead (`< 18 cm`); rover halts instantly. | Firmware Layer 0 inhibitor cuts L298N PWM in `< 50 ms`; if persistent for `1.0 s`, Layer 1 backs up, sweeps `155°` (L) & `25°` (R) with median-of-3 filtering, and pivots into the widest open corridor. |
+| **Smart Reverse Docking & Cargo Eject** | If rover overshoots slightly past a bay (`<= 165 px` dead-behind), it backs straight in, verifies alignment (`1.0 s`), and ejects cargo. | Euclidean docking threshold (`< 52 px`), overshoot re-engagement guard (`> 85 px`), SG90 ejector `10° → 100°` (`1.2 s` hold) + `ACK_PAYLOAD_DELIVERED`. |
+| **Multi-Stop Warehouse Tour** | Rover autonomously cycles `Loading Dock → Inspection → Bay 1 → Bay 2 → Loading Dock` with configurable dwell timers. | Idempotent route FSM, live canvas dwell countdown ring, safe mid-tour bay deletion without deadlocks, instant `Space` / `X` abort. |
 
 ---
 
-## 🏛️ Core Engineering Pillars
+## 📐 3. System Architecture & Dataflow Pipeline
 
-### 1. Asymmetric Perception Decoupling
-Global route planning and local collision avoidance operate on fundamentally different timescales and sensory envelopes. Rather than mounting a fragile, heavy camera on the robot, an overhead camera observes the planar arena. Using `cv2.aruco` (DICT_6X6_250), it tracks:
-* **Tag #42 (Rover Dorsal Marker):** Calculates centroid $(x_r, y_r)$ and yaw angle $\theta_r = \text{atan2}(y_{\text{front}} - y_{\text{center}}, x_{\text{front}} - x_{\text{center}})$.
-* **Tag #0 (Warehouse World Origin):** Locks metric coordinate axes to the arena floor, eliminating perspective drift.
-
-### 2. Rodney Brooks' Subsumption Architecture
-Firmware on the ESP32 implements four prioritized, non-blocking competence layers:
+```text
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│                            MASTER SUPERVISORY STATION (PC)                               │
+│                                                                                          │
+│  ┌───────────────────┐     ┌──────────────────────────┐     ┌─────────────────────────┐  │
+│  │ Overhead Camera   │────►│ OpenCV VisionEngine      │────►│ Rigid-Body Pose Tracker │  │
+│  │ DroidCam MJPEG /  │     │ CLAHE Glare Fallback +   │     │ Anchor ID 0 (Origin) &  │  │
+│  │ USB Webcam (30FPS)│     │ Sub-pixel Corner Refine  │     │ Rover ID 42 (X, Y, Yaw) │  │
+│  └───────────────────┘     └──────────────────────────┘     └────────────┬────────────┘  │
+│                                                                          │               │
+│  ┌───────────────────┐     ┌──────────────────────────┐                  ▼               │
+│  │ Web SCADA HUD     │◄───►│ FastAPI + WebSockets     │◄─── [30 Hz Pose & Telemetry]     │
+│  │ HTML5 Canvas +    │     │ REST / WS / MJPEG Server │                  │               │
+│  │ Keyboard Teleop   │     └────────────┬─────────────┘                  ▼               │
+│  └───────────────────┘                  │                   ┌─────────────────────────┐  │
+│                                         └──────────────────►│ WMSCoordinator (30 Hz)  │  │
+│                                                             │ Hysteresis Steering +   │  │
+│                                                             │ Min-Cost Obstacle Detour│  │
+│                                                             └────────────┬────────────┘  │
+└──────────────────────────────────────────────────────────────────────────┼───────────────┘
+                                                                           │
+                       UDP Port 8888 (30 Hz Commands / 10 Hz Telemetry)    │
+                       Downlink: F | B | L | R | S | D | P                 │
+                       Uplink:   TEL:<STATE>,<DIST>,<ENC_L>,<ENC_R>,<HEAP> │
+                                 ACK_PAYLOAD_DELIVERED                     ▼
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│                           SLAVE MOBILE ROVER (ESP32 240 MHz)                             │
+│                                                                                          │
+│  ┌────────────────────────────────────────────────────────────────────────────────────┐  │
+│  │                  RODNEY BROOKS' SUBSUMPTION ARBITER (Non-Blocking FSM)             │  │
+│  │                                                                                    │  │
+│  │  [Layer 0: EMERGENCY REFLEX]  Sonar < 18 cm (20Hz EMA) ──► Active Brake (< 50 ms)  │  │
+│  │               ▲ (Suppresses all higher layers)                                     │  │
+│  │  [Layer 1: RADAR ESCAPE]      Blocked >= 1.0 s ──────────► Backup + 155°/25° Sweep │  │
+│  │               ▲                                            + Widest-Corridor Arc   │  │
+│  │  [Layer 2: GLOBAL GUIDANCE]   UDP Vectors (F/B/L/R/S) ───► L298N Differential PWM  │  │
+│  │               ▲               (400 ms Deadman Failsafe + 8s Hardware Watchdog)     │  │
+│  │  [Layer 3: TERMINAL DELIVERY] UDP 'D' Command ───────────► SG90 Cargo 10°→100° ACK │  │
+│  └────────────────────────────────────────┬───────────────────────────────────────────┘  │
+│                                           │                                              │
+│                ┌──────────────────────────┴──────────────────────────┐                   │
+│                ▼                                                     ▼                   │
+│  ┌───────────────────────────┐                         ┌───────────────────────────┐     │
+│  │ L298N Dual H-Bridge       │                         │ 2× SG90 180° Micro Servos │     │
+│  │ LEDC Timers 0 & 1 (1 kHz) │                         │ LEDC Timers 2 & 3 (50 Hz) │     │
+│  │ 2× TT DC Geared Motors    │                         │ Auto-Release PWM (550 ms) │     │
+│  └───────────────────────────┘                         └───────────────────────────┘     │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
-+---------------------------------------------------------------------------------+
-|                         SUBSUMPTION COMPETENCE LAYERS                           |
-+---------------------------------------------------------------------------------+
-| [LAYER 0: EMERGENCY REFLEX]  --> Distance < 15cm? --> INHIBIT ALL MOTORS (<50ms)|
-|         | (Suppresses)                                                          |
-| [LAYER 1: RADAR ESCAPE]      --> Blocked?        --> 180° Pan-Sweep & Pivot     |
-|         | (Suppresses)                                                          |
-| [LAYER 2: GLOBAL WAYPOINT]   --> Clear path?     --> Follow UDP Motion Vectors  |
-|         | (Suppresses)                                                          |
-| [LAYER 3: TERMINAL DOCKING]  --> Target Reached? --> Halt & Eject Cargo Servo   |
-+---------------------------------------------------------------------------------+
-```
 
-### 3. Closed-Loop Overhead Pose Feedback
-Rather than relying on drift-prone dead reckoning, the overhead camera streams absolute rover coordinates $(X, Y)$ and heading yaw $\theta$ directly to the supervisory console at 30 Hz, anchored to floor fiducial `Tag #0`. (Optional encoder interrupts on GPIOs 18 & 19 remain pre-wired in firmware with internal pull-ups for future expansion.)
+### Firmware Finite State Machine & UDP Protocol Summary
 
-### 4. Standalone Private IoT Bubble
-The rover's ESP32 broadcasts its own independent Wi-Fi Access Point (**`Vision-AMR-Rover`**), ensuring zero dependency on external routers, hotspots, or internet infrastructure during field operations.
+| Protocol / State Group | Specification |
+| :--- | :--- |
+| **Downlink Commands (PC → ESP32)** | Single ASCII byte on UDP `:8888` — `F` (Forward), `B` (Reverse, permitted even under front halt), `L` (Pivot Left), `R` (Pivot Right), `S` (Immediate E-Stop overriding Layer 1), `D` (Trigger Cargo Ejector), `P` (0.5 s keepalive registration ping). |
+| **Uplink Telemetry (ESP32 → PC)** | `10 Hz` zero-heap `snprintf` packets: `TEL:<STATE>,<DIST_CM>,<ENC_L>,<ENC_R>,<HEAP_BYTES>\n`, plus asynchronous `ACK_PAYLOAD_DELIVERED\n` after cargo retraction finishes. |
+| **11 Non-Blocking FSM States** | `STANDBY`, `NAVIGATING`, `OBSTACLE_HALT`, `RADAR_REVERSE`, `RADAR_SWEEP_L`, `RADAR_SWEEP_R`, `RADAR_EVAL`, `RADAR_PIVOT`, `RADAR_CLEAR_FWD`, `CARGO_EXTEND`, `CARGO_RETRACT`. |
+| **Safety Watchdogs** | `8 s` ESP-IDF Task Watchdog (`esp_task_wdt`), `400 ms` Deadman auto-stop on UDP loss, bounded UDP drain (`max 8 pkts/loop`), self-healing Wi-Fi STA auto-reconnect & Windows UDP socket auto-refresh. |
 
 ---
 
-## 📊 Interactive SCADA Operations Dashboard
+## 📊 4. Interactive SCADA Operations Console
 
-The master station features an industrial dark-mode SCADA console built with FastAPI, WebSockets (30 Hz streaming), and an interactive HTML5 Canvas HUD:
+Launching `python software/main.py` starts the FastAPI backend and opens an isolated, chromeless desktop SCADA window at `http://127.0.0.1:8000` (with automatic clean rover halt and camera release when you close the window):
 
 <div align="center">
   <img src="software/assets/scada_operations_console.png" alt="Vision-Guided-Intralogistics-AMR SCADA Operations Console" width="920"/>
-  <p><i>Figure 1: Vision-Guided-Intralogistics-AMR SCADA Console — Real-time ArUco pose tracking, digital twin canvas, live ultrasonic clearance telemetry, and drag-and-drop bay dispatch.</i></p>
+  <p><i>Figure 1: Real-time SCADA Operations Console — live overhead ArUco localization, digital twin canvas, ultrasonic clearance gauge, Brooks Subsumption FSM state, and warehouse tour orchestrator.</i></p>
 </div>
 
-### Key Dashboard Capabilities:
-* **Digital Twin Arena HUD:** Live visual representation of the warehouse floor with grid overlay, target trajectories, docking tolerance rings, and real-time heading vectors.
-* **Drag-and-Drop Station Layout:** Operators can click and drag warehouse bays (`Loading Dock`, `Bay 1`, `Bay 2`, `Inspection Dock`) directly on the screen; new coordinates persist automatically to `bays_config.json`.
-* **Tactile Keyboard Teleoperation:** Instant manual keyboard override (`W, A, S, D, Space for Emergency Stop, E for Cargo Ejection`).
-* **Live Acoustic Clearance Gauge:** Real-time linear ultrasonic clearance gauge (cm) with Brooks Subsumption Layer 0/1 status readouts and obstacle proximity alerts.
+### Key Operator Capabilities
+
+- **Live Digital Twin Floor Map:** Renders the live `960×640` overhead feed (or graphite simulator grid when offline), `Anchor 0` world axes, `Rover 42` pose + yaw heading cone, active vector distance, bypass detour legs, and dwell countdown rings.
+- **Drag-and-Drop Station Management:** Drag any docking bay directly on the canvas to reposition it live, left-click open floor to set an ad-hoc waypoint (with one-click **Save bay** modal), or delete custom bays cleanly—persisted atomically to [`software/bays_config.json`](software/bays_config.json).
+- **Interactive Sensor-Fusion Obstacle Mapping:** Right-click anywhere on the arena floor to place or remove persistent `OBS · MAP` no-go zones; live `OBS · SONAR` zones detected by the rover's ultrasonic sensor auto-appear on the HUD and expire automatically after `25 s`.
+- **Keyboard & Pointer-Safe Teleoperation:** Press `1–4` to dispatch bays, `T` to start/abort the Warehouse Tour, `M` to toggle Auto/Manual mode, `W/A/S/D` or on-screen D-Pad (`10 Hz` hold loop) to drive manually, `E` to eject cargo, and `Space` / `X` / `Esc` for instant emergency halt.
 
 ---
 
-## 📐 Complete System Architecture & Dataflow Pipeline
+## ⚡ 5. Full Electrical Wiring Schematic & Pinout Specification
 
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                              MASTER SUPERVISORY STATION (PC)                           │
-│                                                                                        │
-│   ┌──────────────────┐       ┌────────────────────────┐       ┌────────────────────┐   │
-│   │ Overhead Camera  │ ────► │ OpenCV Vision Pipeline │ ────► │ ArUco Pose Tracker │   │
-│   │ (MJPEG Stream)   │       │ (Homography Calib.)    │       │ (Tag 42 & Tag 0)   │   │
-│   └──────────────────┘       └────────────────────────┘       └─────────┬──────────┘   │
-│                                                                         │              │
-│   ┌──────────────────┐       ┌────────────────────────┐                 ▼              │
-│   │ Web SCADA HUD    │ ◄───► │ FastAPI Async Backend  │ ◄──── [Pose: X, Y, Yaw @ 30Hz] │
-│   │ (HTML5 / JS / WS)│       │ (REST / WebSockets)    │                 │              │
-│   └──────────────────┘       └───────────┬────────────┘                 ▼              │
-│                                          │                    ┌────────────────────┐   │
-│                                          └──────────────────► │ Navigation PD Loop │   │
-│                                                               │ (Heading Err Calc) │   │
-│                                                               └─────────┬──────────┘   │
-└─────────────────────────────────────────────────────────────────────────┼──────────────┘
-                                                                          │ 
-                                                                          │ Wi-Fi UDP Packets
-                                                                          │ (Port 8888 @ 30Hz)
-                                                                          ▼
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                              SLAVE MOBILE ROVER (ESP32 AMR)                            │
-│                                                                                        │
-│   ┌────────────────────────────────────────────────────────────────────────────────┐   │
-│   │                        RODNEY BROOKS' SUBSUMPTION ARBITER                      │   │
-│   │                                                                                │   │
-│   │   [Layer 0] Ultrasonic Ping Cycle (<15 cm) ──► Asynchronous Motor Inhibitor   │   │
-│   │                    ▲                                                           │   │
-│   │                    │ (Overrides)                                               │   │
-│   │   [Layer 1] SG90 Pan-Servo Sweep (180°)   ──► Dynamic Corridor Evasion         │   │
-│   │                    ▲                                                           │   │
-│   │                    │ (Overrides)                                               │   │
-│   │   [Layer 2] Incoming UDP Vectors (F/B/L/R/S/P) ► Differential PWM Drive        │   │
-│   │                    ▲                                                           │   │
-│   │                    │ (Overrides)                                               │   │
-│   │   [Layer 3] Terminal Bay Arrival (ed<3cm) ──► SG90 Cargo Ejector Arm (90°)     │   │
-│   └──────────────────────────────────────┬─────────────────────────────────────────┘   │
-│                                          │                                             │
-│             ┌────────────────────────────┴───────────────────────────┐                 │
-│             ▼                                                        ▼                 │
-│   ┌───────────────────┐                                    ┌───────────────────┐       │
-│   │  L298N H-Bridge   │                                    │  2× SG90 Servos   │       │
-│   │  DC Drive Motors  │                                    │ (Radar & Ejector) │       │
-│   └───────────────────┘                                    └───────────────────┘       │
-└────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## 🧰 Hardware Bill of Materials (BOM) & Electrical Pinouts
-
-All components are standard commercial off-the-shelf (COTS) robotics parts readily available globally through electronics distributors, hobby shops, and makerspaces:
-
-| Component | Technical Specification | Qty | Architectural Role | Sourcing Type |
-| :--- | :--- | :---: | :--- | :--- |
-| **ESP32 (38-Pin, CP2102)** | 32-bit Dual Core 240 MHz, 4MB Flash, Wi-Fi, Micro-USB | 1 | Edge controller, Subsumption FSM & local AP | Standard 38-pin CP2102 module |
-| **L298N Motor Driver** | Dual full H-Bridge, 2A peak per channel, 5V onboard BEC | 1 | High-current differential DC motor driver | Standard dual H-bridge module |
-| **2WD 2-Layer Wood Chassis** | Dual wood decks, 2x TT DC gearmotors, 65mm wheels, castor | 1 | Lower deck for electronics, clean top deck for ArUco | 2-layer 2WD chassis kit |
-| **HC-SR04 (3.3V–5V) + Holder** | 2cm – 400cm wide-voltage sonar rangefinder + black bracket | 1 | Layer 0 emergency reflex obstacle detection (3.3V-safe) | Wide-voltage 3.3V–5V module |
-| **SG90 Micro Servos (180°)** | 9g positional servo motors (4.8V – 6.0V, 180°) | 2 | 1x Ultrasonic radar pan + 1x Cargo ejector arm | Standard 9g 180° micro servo |
-| **Li-Ion Battery System** | 2x EVE ICR18650 (2550mAh) + 2-slot holder + GENPRO G86U2 | 1 set | High-current 7.4V motor & logic power + Smart USB charger | Original 18650 cells + charger |
-| **Passives & Wiring** | Mini breadboard, M-F/F-F/M-M jumpers, 470 µF 16V bulk cap | 1 set | Solderless harness & servo brownout suppression | Standard prototyping hardware |
-
-### Complete Pin-Verified Wiring Diagram (8 Signal Wires, 0 Resistors)
+The schematic below documents the complete, production-ready **Dual-Rail Untethered Wiring Architecture**—including the **400-point solderless breadboard**, **`470µF 16V` electrolytic decoupling capacitor**, **dedicated `5V 3A` DC-DC buck converter**, **L298N H-bridge**, **wide-voltage `3.3V–5V` HC-SR04**, and **both SG90 servos**:
 
 <div align="center">
-  <img src="docs/assets/wiring_diagram.png" alt="Vision-Guided-Intralogistics-AMR Complete ESP32 38-Pin Wiring Diagram" width="920"/>
-  <p><i>Figure 2: Pin-verified wiring schematic for ESP32 38-Pin (CP2102), L298N, HC-SR04 (3.3V-5V direct), 2× SG90 servos, 470 µF brownout filter, and 2× EVE 18650 cells.</i></p>
+  <img src="docs/wiring_diagram.png" alt="Full Electrical and Breadboard Wiring Schematic for Vision-Guided-Intralogistics-AMR" width="980"/>
+  <p><i>Figure 2: Full Electrical & Breadboard Wiring Schematic — dual-rail 7.4V motor supply + isolated 5.0V/3A buck logic/servo rail with 470µF 16V bulk capacitor and Common GND star bus.</i></p>
 </div>
 
-### ESP32 (38-Pin CP2102) Microcontroller GPIO Pinout Mapping
+### ESP32 (38-Pin CP2102) Exact GPIO & LEDC Timer Pinout
 
-```
-ESP32 38-Pin          Connected Component              Direction / Mode
-───────────────────────────────────────────────────────────────────────────
-3V3                   HC-SR04 (3.3V-5V) VCC            3.3V Power (Direct, 0 resistors!)
-GPIO 25 (IO25)        HC-SR04 Sonar Trigger            Output (3.3V Ping Trigger)
-GPIO 35 (IO35)        HC-SR04 Sonar Echo               Input  (Direct 3.3V-safe Echo)
-GPIO 13 (IO13)        SG90 Radar Pan Servo             PWM Output (LEDC Timer 2, 50 Hz)
-GPIO 14 (IO14)        SG90 Cargo Ejector Servo         PWM Output (LEDC Timer 3, 50 Hz)
-GPIO 26 (IO26)        L298N IN1 (Left Motor Fwd)       PWM Output (Speed/Direction)
-GPIO 27 (IO27)        L298N IN2 (Left Motor Rev)       PWM Output (Speed/Direction)
-GPIO 32 (IO32)        L298N IN3 (Right Motor Fwd)      PWM Output (Speed/Direction)
-GPIO 33 (IO33)        L298N IN4 (Right Motor Rev)      PWM Output (Speed/Direction)
-5V / VIN              L298N 5V Output (+ 470µF Cap)    Regulated 5V Logic Power
-GND                   Common Ground Rail               Ground (Battery -, L298N, ESP32, Servos)
-```
+| ESP32 Pin | Connected Module & Pin | Direction / Mode | Hardware Resource & Notes |
+| :--- | :--- | :--- | :--- |
+| **`VIN / 5V`** | Breadboard `+5.0V` Red Rail (from `5V 3A` Buck `OUT+`) | Power Input (`5.0V`) | **Use a removable jumper** — unplug before connecting Micro-USB! |
+| **`GND`** | Breadboard `Common GND` Blue Rail | Star Ground | Tied directly to Battery `−`, Buck `OUT−`, L298N `GND`, HC-SR04 `GND`, and both SG90 `GND` leads. |
+| **`3V3`** | HC-SR04 `VCC` *(wide-voltage `3.3V–5V` variant)* | Power Output (`3.3V`) | Safe direct 3.3V sensor drive (0 resistors needed). See note below for 5V-only HC-SR04 variants. |
+| **`GPIO 25`** | HC-SR04 `TRIG` | Digital Output (`3.3V`) | `10 µs` ultrasonic trigger pulse at `20 Hz`. |
+| **`GPIO 35`** | HC-SR04 `ECHO` | Digital Input-Only | Direct 3.3V-safe echo pulse (`18 ms` `pulseIn` cap ≈ 3 m max). |
+| **`GPIO 13`** | SG90 #1 Radar Pan Servo (`Orange` signal) | PWM Output (`50 Hz`) | **LEDC Timer 2** (`600–2400 µs`). Sweeps `155°` (L) / `90°` (C) / `25°` (R); auto-released after `550 ms`. |
+| **`GPIO 14`** | SG90 #2 Cargo Ejector Servo (`Orange` signal) | PWM Output (`50 Hz`) | **LEDC Timer 3** (`600–2400 µs`). Rest `10°` → Eject `100°` (`1.2 s` hold); auto-released after `550 ms`. |
+| **`GPIO 26`** | L298N `IN1` (Left Motor Forward) | PWM Output (`1 kHz`) | **LEDC Timers 0/1** (`analogWrite`, `ENA` jumper fitted). |
+| **`GPIO 27`** | L298N `IN2` (Left Motor Reverse) | PWM Output (`1 kHz`) | **LEDC Timers 0/1** (`analogWrite`, `ENA` jumper fitted). |
+| **`GPIO 32`** | L298N `IN3` (Right Motor Forward) | PWM Output (`1 kHz`) | **LEDC Timers 0/1** (`analogWrite`, `ENB` jumper fitted). |
+| **`GPIO 33`** | L298N `IN4` (Right Motor Reverse) | PWM Output (`1 kHz`) | **LEDC Timers 0/1** (`analogWrite`, `ENB` jumper fitted). |
+| **`GPIO 18 / 19`** | *Reserved: Left / Right Optical Wheel Encoders* | `INPUT_PULLUP` (`FALLING` ISR) | Pre-wired in firmware with spinlock critical sections (`portMUX_TYPE`) for optional closed-loop odometry. |
 
-> [!IMPORTANT]
-> **Common Ground Invariant:** The battery negative, ESP32 GND, and L298N GND must all be tied together on a single common ground rail to prevent floating logic levels and motor jitter.
+> [!NOTE]
+> **Using a Legacy 5V-Only HC-SR04?** If your HC-SR04 module does not support `3.3V` `VCC` operation, power its `VCC` from the `+5.0V` breadboard rail and place a **`1 kΩ` (series) / `2 kΩ` (to GND) resistor voltage divider** on `ECHO → GPIO 35` so the return pulse stays safely at `3.33V` (ESP32 GPIOs are **not** 5V tolerant).
 
 ---
 
-## 🔬 Robotics Theory & Core Principles
+## 🔋 6. Electrical Power Budget, Brownout Analysis & Untethered Power
 
-| Scientific Principle | Theoretical Foundation | Physical Implementation in Vision-Guided-Intralogistics-AMR |
+One of the most common real-world failure modes in DIY ESP32 + L298N robotics projects is **random ESP32 resets (`ESP_RST_BROWNOUT`)** whenever motors accelerate, servos sweep, or Wi-Fi transmits. Below is the exact electrical analysis from our hardware bring-up and how to wire the rover for rock-solid, fully untethered operation.
+
+### 6.1 Measured & Worst-Case Current Draw Budget
+
+| Subsystem / Component | Supply Rail | Idle / Standby | Normal Cruise | Worst-Case Transient Peak | Engineering Notes |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **ESP32-WROOM-32 (Wi-Fi AP + UDP)** | `5.0V → 3.3V` | `110 mA` | `180–240 mA` | **`350–400 mA`** | RF TX beacon bursts draw sharp millisecond current spikes; modem sleep is disabled (`WiFi.setSleep(false)`) for low UDP latency. |
+| **SG90 #1 (Radar Pan Servo)** | `5.0V` | `~5 mA` *(released)* | `~10 mA` *(idle)* / `220 mA` *(sweep)* | **`450–550 mA`** | Startup/stall inrush lasts `50–150 ms`. Firmware detaches PWM after `550 ms` (`SERVO_RELEASE_MS`) to eliminate buzzing & heat. |
+| **SG90 #2 (Cargo Ejector Servo)** | `5.0V` | `~5 mA` *(released)* | `~5 mA` *(released)* | **`450–550 mA`** | Actuates only at bay arrival (Layer 3), though bench peak-load tests actuate both servos together. |
+| **HC-SR04 Ultrasonic (3.3V)** | `3.3V` *(via ESP32)* | `15 mA` | `15 mA` | **`20 mA`** | Polled at `20 Hz` (`50 ms` cycle). |
+| **L298N Internal Logic (`VSS`)** | `7.4V` *(onboard 78M05)* | `36 mA` | `36 mA` | **`40 mA`** | `5V-EN` jumper kept ON solely for L298N's internal logic IC; external `+5V` screw terminal left **NC**. |
+| **2× TT Geared DC Motors (65 mm wheels)** | `7.4V` *(L298N `VS`)* | `0 mA` | `400–550 mA` *(pair)* | **`1,600–1,800 mA`** *(dual stall)* | Free-run `~150 mA/motor`; loaded cruise `~250 mA/motor`; blocked stall `~800–900 mA/motor`. |
+| **Subtotal — `5.0V` Logic & Servo Rail** | **`5.0V`** | **`~135 mA`** | **`~210–475 mA`** | **`~850–1,015 mA+`** | Exceeds L298N `78M05` `500 mA` rating by **> 2×** during concurrent Wi-Fi TX + servo actuation! |
+| **Total — `2S 18650` Pack (`7.4V` Nom.)** | **`7.4V`** | **`~175 mA` (~1.3 W)** | **`~750–1,050 mA` (~6.5 W)** | **`~2.5A – 2.8A` (~18 W)** | `2× EVE ICR18650 (2550 mAh)` supports `5A–10A` continuous discharge comfortably (**~1.8–2.5 hr** typical cruise runtime). |
+
+### 6.2 Root-Cause Analysis: Why the L298N Onboard `5V` Pin Fails
+
+Never wire the L298N's `+5V` screw terminal to the ESP32 + SG90 servos on a `2S` (`7.4V`) Li-Ion pack. Three compounding electrical mechanisms guarantee brownout instability:
+
+1. **Dropout Voltage Starvation ($V_{\text{dropout}} \approx 2.0\text{ V}$):**  
+   Standard L298N boards use an old linear **`78M05`** regulator requiring at least:
+   $$V_{\text{in, min}} = V_{\text{out}} + V_{\text{dropout}} \approx 5.0\text{ V} + 2.0\text{ V} = 7.0\text{ V}$$
+   Although two fully charged 18650 cells start at `8.4V`, their nominal operating plateau is `7.2–7.4V`. Under a `~1.5–2.0A` motor acceleration pulse, pack + contact resistance ($\approx 0.35\ \Omega$) produces an immediate voltage sag of $\Delta V = I \cdot R \approx 0.6\text{–}0.7\text{ V}$, dragging the L298N input below `6.8V`—causing the `78M05` output to fall out of regulation (`< 4.5V`).
+2. **Current & Thermal Limit (`500 mA` Max):**  
+   The `78M05` is thermally constrained to `~500 mA` continuous. When an ESP32 Wi-Fi TX spike (`~350 mA`) overlaps with an SG90 servo movement (`~450 mA`) = **`~800+ mA`**, the regulator enters current/thermal foldback. The ESP32's onboard `AMS1117-3.3` LDO drops below `2.43V`, immediately triggering the hardware **Brownout Detector (`ESP_RST_BROWNOUT`)**.
+3. **Motor Back-EMF Noise Injection:**  
+   Brushed TT DC motors generate severe high-frequency commutation spikes across the L298N power plane. Sharing that unisolated linear regulator couples noise directly into the ESP32's 2.4 GHz Wi-Fi transceiver.
+
+### 6.3 Comparing Power Architectures: Untethered Solutions vs. Bench USB Mode
+
+During early indoor lab prototyping, powering the ESP32 via a laptop Micro-USB cable avoids `78M05` brownouts, **but a trailing USB cable is completely impractical for autonomous warehouse mobility** (cable weight and tension pull the lightweight 2WD chassis off-heading). Choose one of the untethered architectures below for production runs:
+
+| Power Topology | How It Is Wired | Peak 5V Headroom | Mobility & Pros | Limitations / Notes |
+| :--- | :--- | :---: | :--- | :--- |
+| **1. Dedicated `5V 3A` Switching Buck Converter (`LM2596` / `MP1584EN`) *(Recommended)*** | Single `2S 18650` pack splits via `SW1` rocker switch to: (A) `L298N +12V`, and (B) `5V 3A Buck` → Breadboard `+5V` rail + `470µF 16V` cap → `ESP32 VIN` + `2× SG90`. Leave `L298N +5V` **NC**. | **`3,000 mA`** *(~92% eff., stays 5.00V down to 6.0V pack!)* | **100% Untethered**, single battery pack to charge, zero brownouts, `~2 hrs` runtime, costs `< $2`. | **Mandatory:** Calibrate adjustable buck trimpot to **`5.00V`** with a multimeter *before* attaching the ESP32! |
+| **2. Dual-Battery Isolated Supply (`2S 18650` Motors + `5V Power Bank` Logic)** | `2S 18650` powers `L298N` exclusively. A compact `5V` USB power bank (or `1S 18650 + 5V Boost`) feeds ESP32 + Servos. Tie **Common GND** between both rails. | **`2,000–2,400 mA`** | **100% Untethered**, complete galvanic isolation from motor sag & EMI, zero multimeter adjustment needed. | Slightly heavier chassis; some power banks auto-sleep under `< 80 mA` load (ESP32 active Wi-Fi `~135 mA` usually keeps them awake). |
+| **3. Bench USB-Tethered Dev Mode *(Lab Bring-Up Only)*** | Laptop Micro-USB powers `ESP32` + `HC-SR04 (3V3)`. `2S 18650` powers `L298N` motors. All `GND` tied together. **`VIN 5V` jumper REMOVED**. | `500–900 mA` *(USB host)* | Ideal for flashing firmware, running `hardware_diagnostics.ino`, and reading Serial Monitor (`115200`). | **Tethered only**—cable drag disturbs 2WD steering. Do not use for untethered floor missions. |
+
+> [!CAUTION]
+> **NEVER Dual-Power the ESP32 (`VIN 5V` + Micro-USB Simultaneously)!**  
+> Always **unplug the removable orange `5V → ESP32 VIN` jumper** (or switch off `SW1` and disconnect the buck output) before plugging the Micro-USB cable into your PC. Most 38-pin CP2102 dev boards lack an ideal-diode OR-ing circuit—feeding `5V` into `VIN` while USB is attached can back-feed current into your laptop's USB controller and damage the board or host port.
+
+### 6.4 Built-In Firmware Power-Hardening Invariants
+
+Complementing the hardware rail design, [`slave_amr_controller.ino`](firmware/slave_amr_controller/slave_amr_controller.ino) enforces three software power protections:
+- **Boot Sequencing:** Homes both SG90 servos (`90°` and `10°`) and detaches their PWM outputs *before* turning on the Wi-Fi radio, preventing boot-time current pile-up.
+- **Idle Servo PWM Auto-Release (`SERVO_RELEASE_MS = 550 ms`):** Releases servo holding torque once a sweep or cargo push settles, cutting quiescent servo draw from `~120 mA` down to `~5 mA` and eliminating thermal hum.
+- **Controlled Motor Duty Cycle (`PWM_DRIVE_SPEED = 85`, `PWM_PIVOT_SPEED = 92`):** Prevents unnecessary wheel spin and limits peak inductive battery sag in compact `1–2 m` arenas.
+
+---
+
+## 🧰 7. Hardware Bill of Materials (BOM) & Visual Component Gallery
+
+### 7.1 Core Hardware Bill of Materials
+
+| # | Component | Technical Specification | Qty | Architectural Role | Photo Ref |
+| :-: | :--- | :--- | :-: | :--- | :---: |
+| **01** | **ESP32 DevKit V1 (38-Pin, CP2102)** | Dual-Core 240 MHz, 4 MB Flash, 2.4 GHz Wi-Fi, Micro-USB | 1 | Edge MCU, Brooks Subsumption FSM & standalone Wi-Fi Soft-AP | [View](docs/components/01_esp32_38pin_cp2102.png) |
+| **02** | **L298N Dual H-Bridge Module** | Dual Full-Bridge, 2A peak/channel, heatsunk IC (`+5V` left NC) | 1 | High-current differential PWM drive for Left & Right TT motors | [View](docs/components/02_l298n_motor_driver.png) |
+| **03** | **2WD 2-Layer Wood Chassis Kit** | Dual laser-cut wood decks, 2× TT DC gearmotors, 65 mm wheels, caster | 1 | Lower deck houses electronics/batteries; flat upper deck carries `ArUco ID 42` | [View](docs/components/03_2wd_chassis_2layer_wood.png) |
+| **04** | **HC-SR04 Ultrasonic (3.3V–5V)** | Wide-voltage `3.3V–5V` sonar (`2 cm – 400 cm`, direct 3.3V echo) | 1 | Layer 0 emergency reflex (`< 18 cm`) & Layer 1 radar distance probe | [View](docs/components/04_hc_sr04_ultrasonic_3v3_5v.png) |
+| **05** | **HC-SR04 Mounting Bracket** | Black acrylic ultrasonic pan holder | 1 | Couples HC-SR04 transducer cleanly onto SG90 #1 pan horn | [View](docs/components/05_hc_sr04_holder_black.png) |
+| **06** | **SG90 180° Micro Servo (9g)** | 4.8V–6.0V positional micro servo, `1.8 kg·cm` torque | 2 | `#1` Ultrasonic Radar Pan (`IO13`) + `#2` Cargo Ejector Arm (`IO14`) | [View](docs/components/06_sg90_micro_servo_180deg.png) |
+| **07** | **EVE ICR18650 Li-Ion Cell** | `3.7V` nominal (`4.2V` full), `2550 mAh`, high-drain cylindrical cell | 2 | Wired in `2S` series (`7.4V` nominal / `8.4V` full) main energy store | [View](docs/components/07_eve_18650_2550mah_battery.png) |
+| **08** | **18650 2-Slot Battery Holder** | Series-wired 2-cell 18650 sled with red/black leads | 1 | Secure mechanical mount & series interconnection for the `2S` pack | [View](docs/components/08_18650_battery_holder_2slot.png) |
+| **09** | **GENPRO G86U2 Smart Charger** | 2-Slot CC/CV USB smart Li-Ion charger with LED status | 1 | Safe balanced off-board recharging for both 18650 cells | [View](docs/components/09_genpro_g86u2_18650_charger.png) |
+| **10** | **400-Point Solderless Breadboard** | 30-column half-size breadboard with split `+`/`−` power rails | 1 | Central `+5V` distribution hub, Common GND star bus & cap mount | [View](docs/components/10_breadboard_400_points.png) |
+| **11** | **Electrolytic Bulk Capacitor** | `470 µF`, `16V` polarized radial capacitor (`10×18 mm`) | 1 | Plugged across breadboard `+5V` / `GND` rail to absorb Wi-Fi & servo spikes | [View](docs/components/11_capacitor_470uf_16v.png) |
+| **12** | **LM2596S DC-DC Buck Converter** | Adjustable switching step-down regulator, `3A` output (`~92%` eff.) | 1 | Dedicated untethered `5.00V` rail for ESP32 + both SG90 servos (eliminates `78M05` brownout) | [View](docs/components/12_lm2596s_buck_converter_3a.png) |
+| **13** | **Rocker Power Switch (Red, ON–OFF)** | `SPDT` 2-position switch, `6A/250VAC` (`10A/125VAC`), 3-pin (`17×11.6 mm`) | 1 | Master inline power cut (`SW1`) on the `+7.4V` battery lead (use center + one outer pin) | [View](docs/components/13_rocker_switch_on_off_red.png) |
+
+### 7.2 Essential Wiring & Lab Accessories
+
+| Accessory | Specification | Purpose |
 | :--- | :--- | :--- |
-| **Non-Holonomic Kinematics** | Differential Drive Kinematics ($v, \omega$) | Kinematic translation from planar heading error to differential left/right PWM motor duty cycles. |
-| **Distributed Asymmetric Computing** | Master-Slave Edge Partitioning | Heavy image homography & path calculation isolated on PC; time-critical reflex loops locked on bare-metal MCU. |
-| **Subsumption Behavioral Layering** | Rodney Brooks (1986, 1990) | Prioritized competence layers where fast reflex inhibition suppresses higher-level waypoint tracking. |
-| **Sense-Plan-Act Paradigm** | Cybernetic Closed-Loop Control | High-frequency closed loop: Overhead Camera Pose $\rightarrow$ Hysteresis Heading Guidance $\rightarrow$ Actuator Command Execution. |
-| **Global vs. Local Sensing** | Sensory Hierarchy in Robotics | Overhead camera (`Global Sensor` in arena frame) paired with onboard pan-mounted `HC-SR04` sonar (`Local Sensor` in rover body frame). |
-| **Ground Anchor Registration** | 2D Rigid-Body Transformation | Floor-mounted `ArUco ID 0` anchors all warehouse bays in world coordinates, preventing layout drift under camera vibration. |
+| **DuPont Jumper Wire Kit** | `M–M`, `M–F`, and `F–F` `20 cm` ribbon jumpers | Interconnects breadboard rails, ESP32 GPIOs, HC-SR04, servos, and L298N header. |
+| **Micro-USB Data Cable** | Shielded USB-A to Micro-USB **data** cable *(not charge-only)* | Flashing ESP32 firmware & viewing `115200` baud diagnostic telemetry. |
+| **Overhead Camera & Tripod** | Any Android/iOS phone running **DroidCam** (or USB webcam) | Streams `30 FPS` MJPEG overhead arena feed to `VisionEngine`. |
+| **Printed ArUco Markers (Matte A4)** | [`software/assets/aruco_markers_printable_sheet.png`](software/assets/aruco_markers_printable_sheet.png) | Matte non-glare print of `Tag #42` (rover roof) and `Tag #0` (warehouse origin). |
+
+### 7.3 Visual Component Gallery
+
+<details open>
+<summary><b>📸 Expand / Collapse Full Hardware Components Gallery (13 Verified Parts + Fiducials)</b></summary>
+<br/>
+
+<table width="100%">
+  <tr>
+    <td align="center" width="25%"><img src="docs/components/01_esp32_38pin_cp2102.png" width="190" alt="ESP32 38-Pin CP2102"/><br/><sub><b>01. ESP32 38-Pin (CP2102)</b></sub></td>
+    <td align="center" width="25%"><img src="docs/components/02_l298n_motor_driver.png" width="190" alt="L298N Dual H-Bridge"/><br/><sub><b>02. L298N Dual H-Bridge</b></sub></td>
+    <td align="center" width="25%"><img src="docs/components/03_2wd_chassis_2layer_wood.png" width="190" alt="2WD 2-Layer Wood Chassis"/><br/><sub><b>03. 2WD 2-Layer Wood Chassis</b></sub></td>
+    <td align="center" width="25%"><img src="docs/components/04_hc_sr04_ultrasonic_3v3_5v.png" width="190" alt="HC-SR04 3.3V-5V Ultrasonic"/><br/><sub><b>04. HC-SR04 (3.3V–5V)</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="docs/components/05_hc_sr04_holder_black.png" width="190" alt="HC-SR04 Holder"/><br/><sub><b>05. HC-SR04 Pan Bracket</b></sub></td>
+    <td align="center" width="25%"><img src="docs/components/06_sg90_micro_servo_180deg.png" width="190" alt="SG90 180 Degree Servo"/><br/><sub><b>06. 2× SG90 180° Servos</b></sub></td>
+    <td align="center" width="25%"><img src="docs/components/07_eve_18650_2550mah_battery.png" width="190" alt="EVE 18650 2550mAh Battery"/><br/><sub><b>07. 2× EVE 18650 (2550 mAh)</b></sub></td>
+    <td align="center" width="25%"><img src="docs/components/08_18650_battery_holder_2slot.png" width="190" alt="18650 2-Slot Battery Holder"/><br/><sub><b>08. 18650 2-Slot Holder</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="docs/components/09_genpro_g86u2_18650_charger.png" width="190" alt="GENPRO G86U2 Smart Charger"/><br/><sub><b>09. GENPRO G86U2 Charger</b></sub></td>
+    <td align="center" width="25%"><img src="docs/components/10_breadboard_400_points.png" width="190" alt="400-Point Breadboard"/><br/><sub><b>10. Breadboard (400-Point)</b></sub></td>
+    <td align="center" width="25%"><img src="docs/components/11_capacitor_470uf_16v.png" width="190" alt="470uF 16V Electrolytic Capacitor"/><br/><sub><b>11. 470µF 16V Bulk Cap</b></sub></td>
+    <td align="center" width="25%"><img src="docs/components/12_lm2596s_buck_converter_3a.png" width="190" alt="LM2596S 3A DC-DC Buck Converter"/><br/><sub><b>12. LM2596S 3A Buck Converter</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2" width="50%"><img src="docs/components/13_rocker_switch_on_off_red.png" width="210" alt="Red Rocker Power Switch ON-OFF"/><br/><sub><b>13. Master Power Rocker Switch (ON–OFF, 6A/10A)</b></sub></td>
+    <td align="center" colspan="2" width="50%"><img src="software/assets/aruco_markers_printable_sheet.png" width="230" alt="ArUco Printable Markers"/><br/><sub><b>Printable ArUco Fiducial Sheet (ID 0 &amp; ID 42)</b></sub></td>
+  </tr>
+</table>
+
+</details>
 
 ---
 
-## 🚀 Frictionless Quickstart Guide
+## 📁 8. Repository Structure
+
+```text
+Vision-Guided-Intralogistics-AMR/
+├── docs/
+│   ├── wiring_diagram.png                       # Full dual-rail electrical & breadboard schematic
+│   └── components/                              # 13 verified hardware BOM photos (01..13)
+├── firmware/
+│   ├── slave_amr_controller/
+│   │   └── slave_amr_controller.ino             # Production ESP32 Brooks Subsumption FSM (UDP :8888)
+│   └── hardware_diagnostics/
+│       └── hardware_diagnostics.ino             # Interactive serial bench test suite (115200 baud)
+├── software/
+│   ├── main.py                                  # Unified launcher (FastAPI + native desktop SCADA window)
+│   ├── requirements.txt                         # Python dependencies (FastAPI, Uvicorn, OpenCV, NumPy)
+│   ├── bays_config.json                         # Persisted warehouse docking bay coordinates
+│   ├── camera_config.txt                        # Saved overhead camera URI (default: 192.168.4.2:4747)
+│   ├── backend/
+│   │   ├── server.py                            # FastAPI REST API, 30 Hz WebSocket & MJPEG gateway
+│   │   ├── vision_engine.py                     # OpenCV ArUco tracker, CLAHE fallback & Anchor 0 transform
+│   │   ├── wms_coordinator.py                   # Hysteresis pilot, symmetric obstacle detour & tour FSM
+│   │   └── robot_comm.py                        # Non-blocking UDP client, keepalive & socket auto-heal
+│   ├── frontend/
+│   │   ├── index.html                           # SCADA Operations Console layout & accessible dialogs
+│   │   ├── css/style.css                        # Industrial dark-mode instrumentation theme
+│   │   └── js/
+│   │       ├── app.js                           # WebSocket hydration, sonar gauge & tour stepper
+│   │       ├── arena_canvas.js                  # 60 FPS HTML5 digital twin, drag-drop bays & obstacles
+│   │       └── controls.js                      # 10 Hz deadman-safe WASD/D-Pad teleop & shortcuts
+│   ├── assets/
+│   │   ├── generate_aruco_tag.py                # Reproducible printable ArUco sheet generator
+│   │   ├── aruco_markers_printable_sheet.png    # Ready-to-print A4 sheet (Tag #0 & Tag #42)
+│   │   └── scada_operations_console.png         # SCADA UI preview screenshot
+│   └── tests/
+│       └── test_vision_amr.py                   # 15 unit & FastAPI integration regression tests
+├── LICENSE                                      # MIT License
+└── README.md
+```
+
+---
+
+## 🚀 9. Quickstart & Verification
 
 ### Prerequisites
-* **Operating System:** Windows 10/11, macOS, or Linux.
-* **Python Runtime:** Python 3.9, 3.10, 3.11, 3.12, or 3.13.
-* **Arduino IDE:** With the **ESP32 board package** (`esp32` by Espressif) and **`ESP32Servo`** library installed.
+
+- **OS:** Windows 10/11, macOS, or Linux
+- **Python:** `3.9` – `3.13`
+- **Arduino IDE** (or `arduino-cli`) with:
+  - Board package: **`esp32`** by Espressif Systems (`esp32:esp32:esp32`)
+  - Library: **`ESP32Servo`** by Kevin Harrington / John K. Bennett
 
 ---
 
-### Step 1: Flash ESP32 Mobile Rover Firmware
+### Step 1: Bench Hardware Bring-Up *(Recommended First Run)*
+
 > [!WARNING]
-> **Disconnect the 18650 battery pack before plugging Micro-USB into your laptop!**
+> Lift the rover so both wheels spin freely in the air, and **disconnect the orange `5V → ESP32 VIN` jumper** before plugging in Micro-USB!
 
-1. Open [`firmware/slave_amr_controller/slave_amr_controller.ino`](firmware/slave_amr_controller/slave_amr_controller.ino) in Arduino IDE.
-2. Select Board: **`ESP32 Dev Module`** and choose the `CP2102` USB COM port.
-3. Click **Upload**, then unplug Micro-USB before powering the battery pack.
-4. Once powered, the ESP32 automatically broadcasts its standalone Wi-Fi network:
-   * **SSID:** `Vision-AMR-Rover`
-   * **Password:** `12345678`
+1. Open [`firmware/hardware_diagnostics/hardware_diagnostics.ino`](firmware/hardware_diagnostics/hardware_diagnostics.ino) in Arduino IDE (`Board: ESP32 Dev Module`).
+2. Upload and open **Serial Monitor at `115200` baud**.
+3. Send `a` to run the full 6-part automated hardware check (or test subsystems individually: `u` ultrasonic, `r` radar servo, `c` cargo servo, `l`/`k` individual motors, `b` 3-second peak-load brownout stress test, `s` emergency stop).
+4. If either wheel spins backward during the Forward test, swap its two motor wires on L298N `OUT1/OUT2` (Left) or `OUT3/OUT4` (Right).
 
 ---
 
-### Step 2: Print Optical Fiducial Markers
-[`software/assets/aruco_markers_printable_sheet.png`](software/assets/aruco_markers_printable_sheet.png) is already generated and ready to print (or regenerate it with `python software/assets/generate_aruco_tag.py`).  
-Print on matte A4 paper and make **one scissors cut down the middle** (leaving a white border around each square):
-* **Tag #42:** Mount flat on the **Upper Wood Deck** of the 2-layer robot chassis.
-* **Tag #0:** Tape flat on the arena floor corner as the warehouse world coordinate origin $(0, 0)$.
+### Step 2: Flash Production ESP32 Rover Firmware
+
+1. Open [`firmware/slave_amr_controller/slave_amr_controller.ino`](firmware/slave_amr_controller/slave_amr_controller.ino).
+2. **Wi-Fi Mode Selection:**
+   - **Standalone Routerless Soft-AP *(Default: `CREATE_OWN_AP = true`)*:** The ESP32 creates its own isolated network **`Vision-AMR-Rover`** (Password: **`12345678`**, Rover IP: **`192.168.4.1`**). No router or internet needed.
+   - **Existing Wi-Fi LAN *(Optional: `CREATE_OWN_AP = false`)*:** Fill in `WIFI_SSID` and `WIFI_PASSWORD`, upload, read the assigned IP from Serial Monitor, and set `AMR_ESP32_IP=<ROVER_IP>` on the PC before running the SCADA app.
+3. Click **Upload**, unplug Micro-USB, then reconnect your calibrated `5.00V` buck jumper and turn on `SW1`.
+
+---
+
+### Step 3: Print & Mount ArUco Fiducial Markers
+
+Print [`software/assets/aruco_markers_printable_sheet.png`](software/assets/aruco_markers_printable_sheet.png) on **matte A4 paper** (avoid glossy lamination to eliminate ceiling glare) and cut once down the center line, keeping a clean white border around each square:
+
+- **`Tag #42` (Rover Marker):** Tape flat onto the **upper wood deck** of the 2-layer chassis, with the `FRONT ▲` arrow aligned to the ultrasonic radar nose.
+- **`Tag #0` (Warehouse Origin):** Tape flat near a visible corner of the arena floor to lock all warehouse stations in world coordinates.
+
+*(You can regenerate fresh markers anytime with `python software/assets/generate_aruco_tag.py`.)*
+
+---
+
+### Step 4: Install Dependencies, Verify Tests & Launch SCADA Station
+
+1. Connect your **PC** and your **overhead DroidCam smartphone** to **`Vision-AMR-Rover`** (Password: `12345678`).
+2. Install Python dependencies and run the full automated verification suite (`15/15` unit & FastAPI integration tests):
+
+```bash
+pip install -r software/requirements.txt
+python -m unittest discover -s software/tests -v
+```
+
+3. Launch the SCADA Supervisory Console (pass your DroidCam stream URL or webcam index `0` once to persist it in `software/camera_config.txt`, or omit it to reuse the saved source):
+
+```bash
+# Default Soft-AP DroidCam URL (auto-saved to software/camera_config.txt)
+python software/main.py http://192.168.4.2:4747/video
+
+# Or use a local USB overhead webcam
+python software/main.py 0
+
+# Optional: override ESP32 IP when using Station Mode (LAN router)
+# PowerShell: $env:AMR_ESP32_IP="192.168.1.50"; python software/main.py http://192.168.1.51:4747/video
+# Bash/macOS: AMR_ESP32_IP=192.168.1.50 python software/main.py http://192.168.1.51:4747/video
+```
+
+> [!TIP]
+> **No Camera or Rover Connected Yet?** Simply run `python software/main.py`—`VisionEngine` detects an unreachable camera non-blockingly and seamlessly boots into the **Arena Simulator** so you can explore the SCADA UI, drag bays, test right-click obstacle routing, and inspect WebSocket telemetry immediately.
+
+---
+
+## 🔬 10. Robotics Theory & Engineering Principles
+
+| Robotics Concept | Theoretical Foundation | Concrete Implementation in This Repository |
+| :--- | :--- | :--- |
+| **Non-Holonomic Differential Drive** | Unicycle / Differential Kinematics $(v, \omega)$ | Hysteresis heading error controller (`> 22°` enter, `< 15°` exit) translating planar yaw error into discrete Left/Right L298N PWM vectors with pulse-and-settle anti-blur windows. |
+| **Brooks' Subsumption Architecture** | Rodney A. Brooks (1986, 1990) | Four hardware-prioritized competence layers (`L0 Reflex Halt` > `L1 Radar Escape` > `L2 UDP Waypoint` > `L3 Terminal Delivery`) arbitrated in a zero-delay ESP32 FSM. |
+| **2D Rigid-Body Ground Registration** | Planar Euclidean Transform $SE(2)$ | Floor fiducial `ArUco ID 0` defines world frame $(X_w, Y_w, \theta_0)$; all bay coordinates transform bidirectionally (`screen_to_world` / `world_to_screen`), surviving camera tripod bumps. |
+| **Global + Local Sensor Fusion** | Hierarchical Multi-Modal Sensing | Onboard `HC-SR04` range telemetry projects local obstacles into the overhead camera's global arena frame (`_plan_detour_from_heading_unlocked`), enabling symmetric minimum-cost tangent bypasses. |
+| **Embedded Real-Time Determinism** | Watchdogs, Rollover-Safe Timing & ISR Locking | Unsigned 32-bit `millis()` subtraction (immune to 49.7-day overflow), `esp_task_wdt` 8 s panic guard, `portMUX_TYPE` spinlocks on encoder ISRs, and zero dynamic heap allocation inside `loop()`. |
+
+---
+
+## 🤝 11. Contributing & License
+
+Contributions, bug reports, and extensions (such as multi-rover fleet coordination with distinct ArUco IDs, optical encoder PID velocity loops on `GPIO 18/19`, or ROS 2 bridge adapters) are warmly welcome! Open an issue or submit a pull request.
 
 <div align="center">
-  <img src="software/assets/aruco_markers_printable_sheet.png" alt="ArUco Markers Sheet" width="600"/>
-  <p><i>Figure 3: Clean side-by-side printable calibration sheet with single center cutline.</i></p>
-</div>
-
----
-
-### Step 3: Launch the Master Station & Run Tests
-1. Connect both your **laptop** and your **overhead DroidCam phone** to **`Vision-AMR-Rover`** (Password: `12345678` — no external router or internet required!).
-2. From the repository root, install dependencies and verify the automated test suite:
-   ```bash
-   pip install -r software/requirements.txt
-   python -m unittest discover -s software/tests -v
-   ```
-3. Launch the unified master application (pass your DroidCam IP once to auto-save it in `software/camera_config.txt`, or omit it to reuse the saved source):
-   ```bash
-   python software/main.py http://192.168.4.2:4747/video
-   ```
-4. The application starts the FastAPI backend and opens the SCADA Console at `http://127.0.0.1:8000`:
-   * Press `1–4` (or click a bay) to dispatch the rover autonomously and trigger cargo ejection on arrival.
-   * Press `T` to run the multi-stop **Warehouse Tour** (`Loading Dock → Inspection → Bay 1 → Bay 2 → Loading Dock`).
-   * Drag any bay on the canvas to adjust layout live (persisted automatically to `bays_config.json`).
-   * Use `W, A, S, D` for manual teleop, `E` to test cargo ejection, and `Space` for immediate emergency halt.
-
----
-
-## 🤝 Contributing & Community
-
-Contributions, issue reports, and feature proposals are welcome! Feel free to fork the repository, submit pull requests, or open discussions regarding multi-agent AMR fleet extensions, custom SLAM integrations, or industrial SCADA modules.
-
-Developed and maintained with precision by the **Vision-Guided-Intralogistics-AMR Core Team**.
-
-<div align="center">
-<sub>Licensed under the MIT License. Built with precision, mathematical rigor, and passion for autonomous robotics.</sub>
+  <br/>
+  <sub>Released under the <a href="LICENSE"><b>MIT License</b></a> · Engineered by the <b>Vision-Guided-Intralogistics-AMR</b> Team.</sub>
 </div>

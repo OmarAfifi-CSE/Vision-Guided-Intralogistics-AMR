@@ -317,6 +317,101 @@ class TestWMSCoordinator(unittest.TestCase):
         finally:
             self.wms.stop()
 
+    def test_smart_reverse_docking_on_close_overshoot(self):
+        self.wms.select_station("Bay 1 (Electronics)")  # (820, 140)
+        self.wms.start()
+        try:
+            # Rover overshot 90 px past Bay 1 facing away (yaw=0 -> target is dead behind at 180 deg)
+            self.vision.rover_pose = {"x": 910, "y": 140, "yaw": 0.0}
+            time.sleep(0.08)
+            self.assertIn("B", self.comm.commands)
+            self.assertIn("Reverse-docking", self.wms.get_wms_state()["mission_status"])
+        finally:
+            self.wms.stop()
+
+    def test_sensor_fusion_obstacle_detour_bypasses_and_resumes_goal(self):
+        self.wms.select_station("Bay 2 (Pharma)")  # (820, 500)
+        self.wms.start()
+        try:
+            # Rover cruising Right (yaw=0) from (300, 400) hits an obstacle -> Layer 0 halt
+            self.vision.rover_pose = {"x": 300, "y": 400, "yaw": 0.0}
+            self.comm._telemetry["connected"] = True
+            self.comm._telemetry["state"] = "OBSTACLE_HALT"
+            time.sleep(0.08)
+            self.assertIsNotNone(self.wms._detour_coords)
+            # Symmetric cost chooses Right/lower bypass (y > 400) because Bay 2 is at y=500 (shorter path)
+            self.assertGreater(self.wms._detour_coords[1], 400)
+
+            # Once rover clears detour point, WMS resumes direct navigation to Bay 2
+            dx, dy = self.wms._detour_coords
+            self.comm._telemetry["state"] = "STANDBY"
+            self.vision.rover_pose = {"x": dx, "y": dy, "yaw": 0.0}
+            time.sleep(0.08)
+            self.assertIsNone(self.wms._detour_coords)
+        finally:
+            self.wms.stop()
+
+    def test_proactive_sonar_and_mapped_obstacle_avoidance(self):
+        self.wms.select_station("Bay 2 (Pharma)")  # (820, 500)
+        self.wms.start()
+        try:
+            # 1. Proactive early sonar detection (24 cm <= 28 cm) near bottom wall (y=500 -> wall at 640)
+            self.vision.rover_pose = {"x": 300, "y": 500, "yaw": 0.0}
+            self.comm._telemetry["connected"] = True
+            self.comm._telemetry["state"] = "NAVIGATING"
+            self.comm._telemetry["dist"] = 24
+            time.sleep(0.14)
+            state = self.wms.get_wms_state()
+            self.assertIsNotNone(state["detour_coords"])
+            self.assertEqual(len(state["obstacles"]), 1)
+            self.assertEqual(state["obstacles"][0]["source"], "sensor")
+            # Near bottom wall (y=500), open floor is above (smaller Y)
+            self.assertLess(state["detour_coords"][1], 500)
+
+            # 2. Clear and place a manual obstacle directly on the path (560, 500)
+            self.wms.clear_obstacles()
+            self.comm._telemetry["dist"] = 999
+            action, obs_list = self.wms.toggle_obstacle(560, 500)
+            self.assertEqual(action, "added")
+            self.assertEqual(len(obs_list), 1)
+            time.sleep(0.12)
+            state2 = self.wms.get_wms_state()
+            self.assertIsNotNone(state2["detour_coords"])
+            self.assertLess(state2["detour_coords"][1], 500)
+
+            # 3. Toggling near the same spot removes the obstacle
+            action_rm, obs_after = self.wms.toggle_obstacle(565, 505)
+            self.assertEqual(action_rm, "removed")
+            self.assertEqual(len(obs_after), 0)
+        finally:
+            self.wms.stop()
+
+    def test_symmetric_minimum_cost_detour_selection(self):
+        # Case A: Near top wall (y=140 -> wall at 0), symmetric planner MUST bypass downward (Right of +X)
+        self.wms.select_station("Bay 1 (Electronics)")  # (820, 140)
+        with self.wms._lock:
+            det_top = self.wms._plan_detour_around_obstacle_unlocked(
+                300.0, 140.0, 820.0, 140.0, {"x": 560, "y": 140, "radius": 52, "source": "manual"}, time.time()
+            )
+        self.assertGreater(det_top[1], 140)
+
+        # Case B: Center arena, target angled Left (upper Y) -> picks shorter upper bypass
+        self.wms.set_custom_waypoint(820, 180)
+        with self.wms._lock:
+            det_left_goal = self.wms._plan_detour_from_heading_unlocked(
+                {"x": 300, "y": 320, "yaw": 0.0}, 22, time.time()
+            )
+        self.assertLess(det_left_goal[1], 320)
+
+        # Case C: Center arena, target angled Right (lower Y) -> picks shorter lower bypass (no Left bias!)
+        self.wms.clear_obstacles()
+        self.wms.set_custom_waypoint(820, 460)
+        with self.wms._lock:
+            det_right_goal = self.wms._plan_detour_from_heading_unlocked(
+                {"x": 300, "y": 320, "yaw": 0.0}, 22, time.time()
+            )
+        self.assertGreater(det_right_goal[1], 320)
+
 
 class TestFastAPIGateway(unittest.TestCase):
     def test_rest_validation_and_websocket_contract(self):
@@ -369,6 +464,17 @@ class TestFastAPIGateway(unittest.TestCase):
                     r_bad_cmd = client.post("/api/command?cmd=Z")
                     self.assertEqual(r_bad_cmd.status_code, 400)
 
+                    # Obstacle zone toggle add / remove / clear REST lifecycle
+                    r_obs_add = client.post("/api/obstacle_zone", json={"screen_x": 480, "screen_y": 320})
+                    self.assertEqual(r_obs_add.status_code, 200)
+                    self.assertEqual(r_obs_add.json()["action"], "added")
+                    self.assertEqual(len(r_obs_add.json()["obstacles"]), 1)
+
+                    r_obs_clear = client.post("/api/obstacle_zone", json={"clear": True})
+                    self.assertEqual(r_obs_clear.status_code, 200)
+                    self.assertEqual(r_obs_clear.json()["action"], "cleared")
+                    self.assertEqual(len(r_obs_clear.json()["obstacles"]), 0)
+
                     # WebSocket telemetry contract check
                     with client.websocket_connect("/ws/telemetry") as ws:
                         msg = json.loads(ws.receive_text())
@@ -379,6 +485,8 @@ class TestFastAPIGateway(unittest.TestCase):
                             "hardware_telemetry",
                             "sonar_dist",
                             "nav_status",
+                            "detour_coords",
+                            "obstacles",
                         ):
                             self.assertIn(key, msg)
                         # When hardware is offline, sonar_dist must honestly be -1 (not 999!)

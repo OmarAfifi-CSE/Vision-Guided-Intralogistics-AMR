@@ -60,6 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
     RADAR_EVAL: 'Radar evaluate',
     RADAR_REVERSE: 'Radar retreat',
     RADAR_PIVOT: 'Radar pivot',
+    RADAR_CLEAR_FWD: 'Radar bypass',
     CARGO_EXTEND: 'Ejecting cargo',
     CARGO_RETRACT: 'Retracting arm'
   };
@@ -444,7 +445,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const isRadarEscape = typeof hwState === 'string' && hwState.startsWith('RADAR_');
-    const isLayer0Halt = hwState === 'OBSTACLE_HALT' || dist < 15;
+    const isLayer0Halt = hwState === 'OBSTACLE_HALT' || dist < 18;
 
     if (dist >= 300) {
       distEl.textContent = '>300';

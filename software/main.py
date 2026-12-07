@@ -11,7 +11,7 @@ Features:
 
 Usage:
     python main.py
-    python main.py http://10.248.170.70:4747/video
+    python main.py http://192.168.4.2:4747/video
     python main.py 0
 """
 
@@ -72,6 +72,9 @@ def launch_desktop_window(url: str = f"http://{HOST}:{PORT}"):
 
     user_data_dir = os.path.join(tempfile.gettempdir(), "vision_amr_desktop_profile")
     os.makedirs(user_data_dir, exist_ok=True)
+    # Clear stale Edge HTTP cache so CSS/JS updates always render immediately
+    for cache_sub in ("Default/Cache", "Default/Code Cache"):
+        shutil.rmtree(os.path.join(user_data_dir, cache_sub), ignore_errors=True)
 
     candidates = [
         os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
@@ -98,8 +101,8 @@ def launch_desktop_window(url: str = f"http://{HOST}:{PORT}"):
                     "--no-first-run",
                     "--no-default-browser-check",
                     "--disable-sync",
-                    "--window-size=1440,900",
-                    "--window-position=60,40"
+                    "--window-size=1440,790",
+                    "--window-position=48,12"
                 ])
 
                 proc.wait()

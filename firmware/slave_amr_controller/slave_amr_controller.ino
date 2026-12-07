@@ -24,9 +24,9 @@ const bool CREATE_OWN_AP  = true;
 const char* AP_SSID       = "Vision-AMR-Rover";
 const char* AP_PASSWORD   = "12345678";
 
-// Optional Station Mode (Hotspot fallback if CREATE_OWN_AP == false)
-const char* WIFI_SSID     = "Vision_AMR_Hotspot";
-const char* WIFI_PASSWORD = "robotics_password";
+// Optional Station Mode (Connects to existing Wi-Fi LAN if CREATE_OWN_AP == false)
+const char* WIFI_SSID     = "YOUR_WIFI_SSID";
+const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 
 // --- UDP Network Telemetry & Port Binding ---
 WiFiUDP udp;
@@ -50,28 +50,38 @@ const int PIN_MOT_R2    = 33;  // Right Motor Reverse (PWM)
 
 // HC-SR04 Ultrasonic Rangefinder
 const int PIN_US_TRIG   = 25;  // Sonar Trigger Output (3.3V)
-const int PIN_US_ECHO   = 35;  // Sonar Echo Input (Protected via 1k/2k voltage divider)
+const int PIN_US_ECHO   = 35;  // Sonar Echo Input (Direct 3.3V on wide-voltage HC-SR04; use 1k/2k divider on 5V-only modules)
 
 // Optical Shaft Encoders (Active-Low Slotted Optical Interrupters)
 const int PIN_ENC_L     = 18;  // Left Wheel Encoder Hardware Interrupt (FALLING)
 const int PIN_ENC_R     = 19;  // Right Wheel Encoder Hardware Interrupt (FALLING)
 
-// --- System Invariants & Motion Tuning ---
-const int SAFE_CLEARANCE_CM            = 15;   // Layer 0 Emergency Halt Trigger (< 15 cm)
-const int SAFE_RELEASE_CM              = 19;   // Layer 0 Hysteresis Release (>= 19 cm)
+// --- System Invariants & Motion Tuning (Compact 1m-2m Arena Profile) ---
+const int SAFE_CLEARANCE_CM            = 18;   // Layer 0 Emergency Halt Trigger (< 18 cm)
+const int SAFE_RELEASE_CM              = 28;   // Layer 0 Hysteresis Release (>= 28 cm)
 const uint8_t SONAR_CLEAR_CONSECUTIVE  = 3;    // Consecutive clear pings required to reset EMA
-const int PWM_DRIVE_SPEED              = 190;  // Cruise Forward/Reverse Speed (0-255)
-const int PWM_PIVOT_SPEED              = 160;  // Steering Pivot Speed (0-255)
+const int PWM_DRIVE_SPEED              = 85;   // Gentle Compact-Arena Cruise Speed (0-255)
+const int PWM_PIVOT_SPEED              = 92;   // Gentle Compact-Arena Pivot Speed (0-255)
 const uint32_t DEADMAN_TIMEOUT_MS      = 400;  // Failsafe auto-stop if command stream drops
 const uint32_t TELEMETRY_INTERVAL_MS   = 100;  // Uplink heartbeat broadcast rate (10 Hz)
 const uint32_t SONAR_SAMPLE_RATE_MS    = 50;   // Ultrasonic polling frequency (20 Hz)
-const uint32_t OBSTACLE_HOLD_MS        = 2000; // Persistent obstacle window before Layer 1 sweep
-const uint32_t SERVO_SETTLE_MS         = 260;  // SG90 pan settle time per probe angle
-const uint32_t RADAR_CENTER_SETTLE_MS  = 200;  // SG90 re-center settle before escape maneuver
-const uint32_t RADAR_REVERSE_MS        = 350;  // Controlled retreat if both corridors are blocked
-const uint32_t RADAR_PIVOT_MS          = 420;  // Escape pivot duration
+const uint32_t OBSTACLE_HOLD_MS        = 1000; // Persistent obstacle window before Layer 1 escape
+const int RADAR_ANGLE_LEFT             = 155;  // Wide True Left on upright SG90 (CCW from top)
+const int RADAR_ANGLE_RIGHT            = 25;   // Wide True Right on upright SG90 (CW from top)
+const uint32_t SERVO_SETTLE_LEFT_MS    = 420;  // Full settle time for 90 -> 155 deg
+const uint32_t SERVO_SETTLE_RIGHT_MS   = 560;  // Full settle time for 155 -> 25 deg full swing
+const uint32_t RADAR_CENTER_SETTLE_MS  = 380;  // Full settle time for 25 -> 90 deg re-center
+const uint32_t RADAR_REVERSE_MS        = 220;  // Compact gentle backup (~4-5 cm) off obstacle
+const uint32_t RADAR_PIVOT_STEP_MS     = 220;  // Small controlled turn step (~30 deg) checked by sonar
+const uint8_t  RADAR_PIVOT_MAX_STEPS   = 3;    // Max small turn steps before driving forward
+const uint32_t RADAR_CLEAR_FWD_MS      = 450;  // Compact ~10-12 cm forward step past obstacle -> back to WMS!
+const uint32_t ESCAPE_COMMIT_MS        = 6000; // Keep same escape side within 6s to prevent flip-flop
 const uint32_t CARGO_EXTEND_MS         = 1200; // Pusher arm full extension hold
 const uint32_t CARGO_RETRACT_MS        = 400;  // Pusher arm retraction settle
+const uint32_t SERVO_RELEASE_MS        = 550;  // Idle PWM release window (eliminates SG90 buzzing)
+const uint32_t WIFI_RECONNECT_MS       = 3000; // Non-blocking Wi-Fi auto-reconnect interval
+const int CARGO_REST_DEG               = 10;   // Safe rest angle off SG90 plastic end-stop
+const int CARGO_EJECT_DEG              = 100;  // Full 90-degree cargo push throw
 const int MAX_UDP_PACKETS_PER_LOOP     = 8;    // Bounded packet drain to avoid stale queue lag
 #define WDT_TIMEOUT_SECONDS            8       // Hardware Task Watchdog window (Law 8)
 
@@ -85,6 +95,7 @@ enum RoverState {
   STATE_RADAR_EVALUATE,
   STATE_RADAR_REVERSE,
   STATE_RADAR_PIVOT,
+  STATE_RADAR_CLEAR_FWD,
   STATE_CARGO_EJECT_EXTEND,
   STATE_CARGO_EJECT_RETRACT
 };
@@ -105,6 +116,7 @@ const char* stateToString(RoverState s) {
     case STATE_RADAR_EVALUATE:      return "RADAR_EVAL";
     case STATE_RADAR_REVERSE:       return "RADAR_REVERSE";
     case STATE_RADAR_PIVOT:         return "RADAR_PIVOT";
+    case STATE_RADAR_CLEAR_FWD:     return "RADAR_CLEAR_FWD";
     case STATE_CARGO_EJECT_EXTEND:  return "CARGO_EXTEND";
     case STATE_CARGO_EJECT_RETRACT: return "CARGO_RETRACT";
     default:                        return "UNKNOWN";
@@ -116,7 +128,8 @@ bool isRadarManeuverState(RoverState s) {
          s == STATE_RADAR_SWEEP_RIGHT ||
          s == STATE_RADAR_EVALUATE ||
          s == STATE_RADAR_REVERSE ||
-         s == STATE_RADAR_PIVOT;
+         s == STATE_RADAR_PIVOT ||
+         s == STATE_RADAR_CLEAR_FWD;
 }
 
 bool isCargoState(RoverState s) {
@@ -138,6 +151,10 @@ uint32_t stateTransitionTime  = 0;
 long radarDistLeft  = 999;
 long radarDistRight = 999;
 bool pivotDirectionLeft = true;
+bool     hasEscapeMemory = false;
+bool     lastEscapeLeft  = true;
+uint32_t lastEscapeTime  = 0;
+uint8_t  pivotStepsDone  = 0;
 float filteredSonarDistCM = 999.0f;
 uint8_t consecutiveClearPings = 0;
 const float SONAR_EMA_ALPHA = 0.70f; // Exponential Moving Average smoothing factor
@@ -149,13 +166,13 @@ portMUX_TYPE encoderMux = portMUX_INITIALIZER_UNLOCKED;
 
 void IRAM_ATTR onLeftEncoderPulse() {
   portENTER_CRITICAL_ISR(&encoderMux);
-  leftEncoderTicks++;
+  leftEncoderTicks = leftEncoderTicks + 1;
   portEXIT_CRITICAL_ISR(&encoderMux);
 }
 
 void IRAM_ATTR onRightEncoderPulse() {
   portENTER_CRITICAL_ISR(&encoderMux);
-  rightEncoderTicks++;
+  rightEncoderTicks = rightEncoderTicks + 1;
   portEXIT_CRITICAL_ISR(&encoderMux);
 }
 
@@ -173,9 +190,30 @@ uint32_t getRightEncoderTicks() {
   return t;
 }
 
-// Actuator Objects
+// Actuator Objects & Non-Blocking Idle Release Timers (prevents SG90 buzzing/heat)
 Servo radarServo;
 Servo cargoServo;
+bool     radarServoActive   = false;
+uint32_t radarServoMoveTime = 0;
+bool     cargoServoActive   = false;
+uint32_t cargoServoMoveTime = 0;
+
+// Self-Healing Wi-Fi Link State (Station Mode Auto-Reconnect)
+bool     usingStationMode         = false;
+bool     wifiLinkWasDown          = false;
+uint32_t lastWifiReconnectAttempt = 0;
+
+void commandRadarServo(int degrees) {
+  radarServo.write(degrees);
+  radarServoActive   = true;
+  radarServoMoveTime = millis();
+}
+
+void commandCargoServo(int degrees) {
+  cargoServo.write(degrees);
+  cargoServoActive   = true;
+  cargoServoMoveTime = millis();
+}
 
 // ==============================================================================
 // Motor Actuation Primitive: Pure PWM Direction & Velocity Control
@@ -214,9 +252,9 @@ void emergencyStopAll(bool abortCargo) {
   setMotorVelocities(0, 0);
   activeDriveCommand = 'S';
   obstacleAvoidanceArmed = false;
-  radarServo.write(90);
+  commandRadarServo(90);
   if (abortCargo && isCargoState(currentState)) {
-    cargoServo.write(0);
+    commandCargoServo(CARGO_REST_DEG);
   }
   currentState = STATE_STANDBY;
 }
@@ -244,6 +282,19 @@ long readUltrasonicDistanceCM() {
     return 999;
   }
   return cm;
+}
+
+// Median-of-3 sonar probe for radar sweeps (rejects single-ping acoustic bounces)
+long readUltrasonicMedian3() {
+  long a = readUltrasonicDistanceCM();
+  delay(15);
+  long b = readUltrasonicDistanceCM();
+  delay(15);
+  long c = readUltrasonicDistanceCM();
+  if (a > b) { long t = a; a = b; b = t; }
+  if (b > c) { long t = b; b = c; c = t; }
+  if (a > b) { long t = a; a = b; b = t; }
+  return b;
 }
 
 // ==============================================================================
@@ -275,17 +326,26 @@ void setup() {
   ESP32PWM::allocateTimer(3);
   radarServo.setPeriodHertz(50);
   cargoServo.setPeriodHertz(50);
-  radarServo.attach(PIN_RADAR_SRV, 500, 2400);
-  cargoServo.attach(PIN_CARGO_SRV, 500, 2400);
+  radarServo.attach(PIN_RADAR_SRV, 600, 2400);
+  cargoServo.attach(PIN_CARGO_SRV, 600, 2400);
 
-  // Calibrate Home Servo Positions
-  radarServo.write(90); // Forward facing
-  cargoServo.write(0);  // Rest position
+  // Calibrate Home Servo Positions, settle briefly, then release PWM BEFORE Wi-Fi TX
+  // (eliminates startup brownout, 78M05 thermal shutdown, and continuous SG90 buzzing)
+  commandRadarServo(90);             // Forward facing
+  commandCargoServo(CARGO_REST_DEG); // Safe rest position off hard-stop
+  delay(450);
+  radarServo.release();
+  cargoServo.release();
+  radarServoActive = false;
+  cargoServoActive = false;
 
-  // 2. Wi-Fi Stack Initialization
+  // 2. Wi-Fi Stack Initialization (Modem sleep disabled + auto-reconnect enabled)
+  WiFi.persistent(false);
   if (CREATE_OWN_AP) {
+    usingStationMode = false;
     Serial.println("\n[WIFI] Initializing Soft-AP Mode...");
     WiFi.mode(WIFI_AP);
+    WiFi.setSleep(false);
     WiFi.softAP(AP_SSID, AP_PASSWORD);
     Serial.print("[WIFI] Access Point Created: ");
     Serial.println(AP_SSID);
@@ -294,19 +354,26 @@ void setup() {
   } else {
     Serial.printf("\n[WIFI] Connecting to Infrastructure SSID: %s\n", WIFI_SSID);
     WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
+    WiFi.setSleep(false);
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     uint32_t connStart = millis();
-    while (WiFi.status() != WL_CONNECTED && (uint32_t)(millis() - connStart) < 8000UL) {
+    while (WiFi.status() != WL_CONNECTED && (uint32_t)(millis() - connStart) < 10000UL) {
       delay(250);
       Serial.print(".");
     }
     if (WiFi.status() == WL_CONNECTED) {
+      usingStationMode = true;
+      wifiLinkWasDown  = false;
+      WiFi.setSleep(false);
       Serial.println("\n[WIFI] Connected Successfully!");
       Serial.print("[WIFI] IP Address: ");
       Serial.println(WiFi.localIP());
     } else {
+      usingStationMode = false;
       Serial.println("\n[WIFI WARNING] Station fallback to Soft-AP.");
       WiFi.mode(WIFI_AP);
+      WiFi.setSleep(false);
       WiFi.softAP(AP_SSID, AP_PASSWORD);
     }
   }
@@ -316,10 +383,12 @@ void setup() {
   Serial.printf("[UDP] Listening on Port: %u\n", UDP_PORT);
 
   // 4. Hardware Task Watchdog Timer (WDT) Setup (Compatible with ESP-IDF 4.x & 5.x)
+  // Monitor Core 0 IDLE (Wi-Fi/LWIP stack) + loopTask explicitly via esp_task_wdt_add(NULL).
+  // Core 1 IDLE1 is not forced to panic so continuous high-rate control loops never trip WDT.
 #if defined(ESP_IDF_VERSION_MAJOR) && (ESP_IDF_VERSION_MAJOR >= 5)
   esp_task_wdt_config_t wdt_config = {
       .timeout_ms = WDT_TIMEOUT_SECONDS * 1000U,
-      .idle_core_mask = (1U << 0) | (1U << 1),
+      .idle_core_mask = (1U << 0),
       .trigger_panic = true
   };
   if (esp_task_wdt_reconfigure(&wdt_config) != ESP_OK) {
@@ -351,6 +420,40 @@ void loop() {
   esp_task_wdt_reset();
 
   uint32_t currentMillis = millis();
+
+  // Auto-release idle SG90 PWM after settle (eliminates continuous buzz, heat & 5V rail sag)
+  if (radarServoActive && (uint32_t)(currentMillis - radarServoMoveTime) >= SERVO_RELEASE_MS) {
+    radarServo.release();
+    radarServoActive = false;
+  }
+  if (cargoServoActive && (uint32_t)(currentMillis - cargoServoMoveTime) >= SERVO_RELEASE_MS) {
+    cargoServo.release();
+    cargoServoActive = false;
+  }
+
+  // Self-healing Station-mode Wi-Fi watchdog (auto-reconnects & rebinds UDP if router drops)
+  if (usingStationMode) {
+    if (WiFi.status() != WL_CONNECTED) {
+      if (!wifiLinkWasDown) {
+        wifiLinkWasDown = true;
+        if (currentState == STATE_NAVIGATING) {
+          emergencyStopAll(false);
+        }
+        Serial.println("[WIFI] Link lost — auto-reconnecting...");
+      }
+      if ((uint32_t)(currentMillis - lastWifiReconnectAttempt) >= WIFI_RECONNECT_MS) {
+        lastWifiReconnectAttempt = currentMillis;
+        WiFi.reconnect();
+      }
+    } else if (wifiLinkWasDown) {
+      wifiLinkWasDown = false;
+      WiFi.setSleep(false);
+      udp.stop();
+      udp.begin(UDP_PORT);
+      Serial.print("[WIFI] Reconnected! IP: ");
+      Serial.println(WiFi.localIP());
+    }
+  }
 
   // ----------------------------------------------------------------------------
   // 1. Sensory Subsumption Loop (HC-SR04 executed periodically at 20 Hz)
@@ -385,11 +488,12 @@ void loop() {
       }
     }
 
-    // Layer 0: Emergency Safety Invariant (< 15 cm)
+    // Layer 0: Emergency Safety Invariant (< 18 cm)
     // Only transitions into OBSTACLE_HALT (and Layer 1 radar escape) when actively
     // navigating toward an obstacle (not while idle on bench, docked, or E-stopped).
     const bool activelyDrivingForwardOrTurn =
-        (currentState == STATE_NAVIGATING && activeDriveCommand != 'B');
+        (currentState == STATE_NAVIGATING && activeDriveCommand != 'B') ||
+        (currentState == STATE_RADAR_CLEAR_FWD);
 
     if (filteredSonarDistCM < (float)SAFE_CLEARANCE_CM) {
       if (activelyDrivingForwardOrTurn) {
@@ -400,7 +504,7 @@ void loop() {
         obstacleDetectTime     = currentMillis;
       }
     } else if (filteredSonarDistCM >= (float)SAFE_RELEASE_CM) {
-      // Hysteresis clearance restored (>= 19 cm)
+      // Hysteresis clearance restored (>= 28 cm)
       if (currentState == STATE_OBSTACLE_HALT) {
         obstacleAvoidanceArmed = false;
         currentState           = STATE_STANDBY;
@@ -427,64 +531,72 @@ void loop() {
       break;
 
     case STATE_OBSTACLE_HALT:
-      // Invoke Layer 1 Radar Sweep only when avoidance is armed by an active transit
+      // Invoke Layer 1 Escape only when armed: ALWAYS back up first to clear obstacle safely
       if (obstacleAvoidanceArmed &&
           (uint32_t)(currentMillis - obstacleDetectTime) >= OBSTACLE_HOLD_MS) {
-        radarServo.write(45); // Turn sonar Left
+        setMotorVelocities(-PWM_DRIVE_SPEED, -PWM_DRIVE_SPEED); // Step 1: Controlled reverse clearance
+        stateTransitionTime = currentMillis;
+        currentState        = STATE_RADAR_REVERSE;
+      }
+      break;
+
+    case STATE_RADAR_REVERSE:
+      // Step 2: After backing clear of obstacle, stop & sweep true Left corridor (155 deg)
+      if ((uint32_t)(currentMillis - stateTransitionTime) >= RADAR_REVERSE_MS) {
+        setMotorVelocities(0, 0);
+        commandRadarServo(RADAR_ANGLE_LEFT);
         stateTransitionTime = currentMillis;
         currentState        = STATE_RADAR_SWEEP_LEFT;
       }
       break;
 
     case STATE_RADAR_SWEEP_LEFT:
-      // Allow servo settle time to reach 45 deg, then sample left corridor
-      if ((uint32_t)(currentMillis - stateTransitionTime) >= SERVO_SETTLE_MS) {
-        radarDistLeft = readUltrasonicDistanceCM();
-        radarServo.write(135); // Turn sonar Right
+      // Step 3: Wait full settle at 155 deg, take median-of-3 Left sample, then sweep true Right (25 deg)
+      if ((uint32_t)(currentMillis - stateTransitionTime) >= SERVO_SETTLE_LEFT_MS) {
+        radarDistLeft = readUltrasonicMedian3();
+        commandRadarServo(RADAR_ANGLE_RIGHT);
         stateTransitionTime = currentMillis;
         currentState        = STATE_RADAR_SWEEP_RIGHT;
       }
       break;
 
     case STATE_RADAR_SWEEP_RIGHT:
-      // Allow servo settle time to reach 135 deg, then sample right corridor
-      if ((uint32_t)(currentMillis - stateTransitionTime) >= SERVO_SETTLE_MS) {
-        radarDistRight = readUltrasonicDistanceCM();
-        radarServo.write(90); // Re-center sensor forward
+      // Step 4: Wait full settle at 25 deg, take median-of-3 Right sample, then re-center forward (90 deg)
+      if ((uint32_t)(currentMillis - stateTransitionTime) >= SERVO_SETTLE_RIGHT_MS) {
+        radarDistRight = readUltrasonicMedian3();
+        commandRadarServo(90);
         stateTransitionTime = currentMillis;
         currentState        = STATE_RADAR_EVALUATE;
       }
       break;
 
     case STATE_RADAR_EVALUATE:
-      // Evaluate corridor clearance after servo re-centers
+      // Step 5: Symmetric widest-corridor selection with commitment hysteresis (prevents flip-flop)
       if ((uint32_t)(currentMillis - stateTransitionTime) >= RADAR_CENTER_SETTLE_MS) {
-        pivotDirectionLeft = (radarDistLeft >= radarDistRight);
+        bool recentCommit = hasEscapeMemory &&
+                            ((uint32_t)(currentMillis - lastEscapeTime) <= ESCAPE_COMMIT_MS);
+        bool committedSideClear = lastEscapeLeft
+                                  ? (radarDistLeft >= SAFE_RELEASE_CM)
+                                  : (radarDistRight >= SAFE_RELEASE_CM);
 
-        // Edge case: both left and right corridors blocked (3-sided corner/dead-end)
-        if (radarDistLeft < SAFE_CLEARANCE_CM && radarDistRight < SAFE_CLEARANCE_CM) {
-          setMotorVelocities(-PWM_PIVOT_SPEED, -PWM_PIVOT_SPEED);
-          stateTransitionTime = currentMillis;
-          currentState        = STATE_RADAR_REVERSE;
+        if (recentCommit && committedSideClear) {
+          pivotDirectionLeft = lastEscapeLeft; // Stay committed to active escape side
+        } else if (radarDistLeft != radarDistRight) {
+          pivotDirectionLeft = (radarDistLeft > radarDistRight); // Choose widest open corridor
         } else {
-          if (pivotDirectionLeft) {
-            setMotorVelocities(-PWM_PIVOT_SPEED, PWM_PIVOT_SPEED); // Pivot Left
-          } else {
-            setMotorVelocities(PWM_PIVOT_SPEED, -PWM_PIVOT_SPEED); // Pivot Right
-          }
-          stateTransitionTime = currentMillis;
-          currentState        = STATE_RADAR_PIVOT;
+          // Exact tie (e.g., both open at 999 cm): keep previous side or alternate cleanly
+          pivotDirectionLeft = hasEscapeMemory ? !lastEscapeLeft : true;
         }
-      }
-      break;
 
-    case STATE_RADAR_REVERSE:
-      // Brief controlled backing out of dead-end before executing escape pivot
-      if ((uint32_t)(currentMillis - stateTransitionTime) >= RADAR_REVERSE_MS) {
+        hasEscapeMemory = true;
+        lastEscapeLeft  = pivotDirectionLeft;
+        lastEscapeTime  = currentMillis;
+        pivotStepsDone  = 0;
+
         if (pivotDirectionLeft) {
-          setMotorVelocities(-PWM_PIVOT_SPEED, PWM_PIVOT_SPEED);
+          setMotorVelocities(-PWM_PIVOT_SPEED, PWM_PIVOT_SPEED); // Small step pivot Left
         } else {
-          setMotorVelocities(PWM_PIVOT_SPEED, -PWM_PIVOT_SPEED);
+          setMotorVelocities(PWM_PIVOT_SPEED, -PWM_PIVOT_SPEED); // Small step pivot Right
         }
         stateTransitionTime = currentMillis;
         currentState        = STATE_RADAR_PIVOT;
@@ -492,12 +604,38 @@ void loop() {
       break;
 
     case STATE_RADAR_PIVOT:
-      // Pivot to align with open escape corridor, then return control cleanly
-      if ((uint32_t)(currentMillis - stateTransitionTime) >= RADAR_PIVOT_MS) {
+      // Step 6 (Closed-Loop Sonar Turn): Stop after small ~35 deg step & check if path ahead is clear!
+      if ((uint32_t)(currentMillis - stateTransitionTime) >= RADAR_PIVOT_STEP_MS) {
+        setMotorVelocities(0, 0);
+        pivotStepsDone++;
+        delay(80); // Brief chassis settle before clean forward sonar check
+        long aheadCM = readUltrasonicMedian3();
+
+        if (aheadCM >= SAFE_RELEASE_CM || pivotStepsDone >= RADAR_PIVOT_MAX_STEPS) {
+          // Path ahead is clear -> stop turning immediately and drive cleanly past obstacle!
+          filteredSonarDistCM = (float)aheadCM;
+          setMotorVelocities(PWM_DRIVE_SPEED, PWM_DRIVE_SPEED);
+          stateTransitionTime = millis();
+          currentState        = STATE_RADAR_CLEAR_FWD;
+        } else {
+          // Still seeing edge of obstacle -> one more small step in same direction
+          if (pivotDirectionLeft) {
+            setMotorVelocities(-PWM_PIVOT_SPEED, PWM_PIVOT_SPEED);
+          } else {
+            setMotorVelocities(PWM_PIVOT_SPEED, -PWM_PIVOT_SPEED);
+          }
+          stateTransitionTime = millis();
+        }
+      }
+      break;
+
+    case STATE_RADAR_CLEAR_FWD:
+      // Step 7: Complete obstacle bypass arc cleanly and return to standby/WMS control
+      if ((uint32_t)(currentMillis - stateTransitionTime) >= RADAR_CLEAR_FWD_MS) {
         setMotorVelocities(0, 0);
         activeDriveCommand     = 'S';
         obstacleAvoidanceArmed = false;
-        lastSonarSampleTime    = currentMillis - SONAR_SAMPLE_RATE_MS; // Re-sample immediately
+        lastSonarSampleTime    = currentMillis - SONAR_SAMPLE_RATE_MS;
         currentState           = STATE_STANDBY;
       }
       break;
@@ -505,7 +643,7 @@ void loop() {
     case STATE_CARGO_EJECT_EXTEND:
       // Hold 90 deg extension for 1200ms to ensure clean parcel drop
       if ((uint32_t)(currentMillis - stateTransitionTime) >= CARGO_EXTEND_MS) {
-        cargoServo.write(0); // Retract pusher arm
+        commandCargoServo(CARGO_REST_DEG); // Retract pusher arm safely off hard-stop
         stateTransitionTime = currentMillis;
         currentState        = STATE_CARGO_EJECT_RETRACT;
       }
@@ -636,7 +774,7 @@ void loop() {
           setMotorVelocities(0, 0);
           activeDriveCommand     = 'S';
           obstacleAvoidanceArmed = false;
-          cargoServo.write(90); // Actuate pusher arm
+          commandCargoServo(CARGO_EJECT_DEG); // Actuate pusher arm (+90 deg throw)
           stateTransitionTime    = currentMillis;
           currentState           = STATE_CARGO_EJECT_EXTEND;
           break;
@@ -667,4 +805,7 @@ void loop() {
       udp.endPacket();
     }
   }
+
+  // Yield 1 RTOS tick (1 ms) so FreeRTOS IDLE1 and background Wi-Fi/TCP timers stay serviced
+  vTaskDelay(1);
 }

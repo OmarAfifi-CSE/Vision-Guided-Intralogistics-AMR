@@ -17,28 +17,22 @@ ESP32_DEFAULT_IP   = os.environ.get("AMR_ESP32_IP", "192.168.4.1")
 ESP32_DEFAULT_PORT = int(os.environ.get("AMR_ESP32_PORT", "8888"))
 
 VALID_COMMANDS = frozenset({"F", "B", "L", "R", "S", "D", "P"})
-TELEMETRY_TIMEOUT_SEC = 1.5
+TELEMETRY_TIMEOUT_SEC = 2.5
 KEEPALIVE_INTERVAL_SEC = 0.5
+SOCKET_REFRESH_SEC = 5.0
 
 
 class RobotComm:
     def __init__(self, ip: str = ESP32_DEFAULT_IP, port: int = ESP32_DEFAULT_PORT):
         self.ip = ip
         self.port = port
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.setblocking(False)
-
-        # Explicitly bind ephemeral local port so Windows recvfrom() never raises WinError 10022
-        try:
-            self.sock.bind(("0.0.0.0", 0))
-        except OSError:
-            pass
-
         self._lock = threading.Lock()
         self._send_lock = threading.Lock()
+        self.sock = self._create_udp_socket()
         self._running = False
         self._thread: Optional[threading.Thread] = None
         self._last_tx_time: float = 0.0
+        self._last_socket_refresh: float = time.time()
 
         self.telemetry: Dict[str, Any] = {
             "state": "STANDBY",
@@ -51,6 +45,28 @@ class RobotComm:
         }
 
         self.on_payload_delivered: Optional[Callable[[], None]] = None
+
+    @staticmethod
+    def _create_udp_socket() -> socket.socket:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setblocking(False)
+        # Explicitly bind ephemeral local port so Windows recvfrom() never raises WinError 10022
+        try:
+            sock.bind(("0.0.0.0", 0))
+        except OSError:
+            pass
+        return sock
+
+    def _refresh_socket(self):
+        """Rebuilds UDP socket when link stays offline so SCADA auto-heals after rover power-cycles."""
+        with self._send_lock:
+            old_sock = self.sock
+            self.sock = self._create_udp_socket()
+            self._last_socket_refresh = time.time()
+            try:
+                old_sock.close()
+            except OSError:
+                pass
 
     @property
     def local_port(self) -> int:
@@ -138,6 +154,14 @@ class RobotComm:
             now = time.time()
             # Keep master IP/port registered on ESP32 even during Standby or Manual idle
             if now - self._last_tx_time >= KEEPALIVE_INTERVAL_SEC:
+                self.send_command("P")
+
+            # Auto-heal stale Windows UDP socket if rover has been offline > 5s (no SCADA restart needed)
+            with self._lock:
+                last_seen = self.telemetry["last_seen"]
+            offline = (last_seen == 0.0) or ((now - last_seen) >= TELEMETRY_TIMEOUT_SEC)
+            if offline and (now - self._last_socket_refresh) >= SOCKET_REFRESH_SEC:
+                self._refresh_socket()
                 self.send_command("P")
 
             try:

@@ -25,6 +25,7 @@ from typing import Dict, Any, Optional, Tuple
 ROVER_MARKER_ID  = 42
 GROUND_ANCHOR_ID = 0
 ANCHOR_TIMEOUT_SEC = 3.0
+ROVER_HOLD_SEC = 0.22  # Bridge brief motion-blur frames without feeding stale yaw during turns
 
 
 def is_source_reachable(source: Any) -> bool:
@@ -70,17 +71,22 @@ class VisionEngine:
         except Exception:
             pass
 
-        # ArUco Detector Setup (Modern OpenCV 4.7+ with legacy fallback)
+        # ArUco Detector Setup (Tuned for real overhead DroidCam lighting, distance & motion blur)
         try:
             self.aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_6X6_250)
             self.aruco_params = cv2.aruco.DetectorParameters()
+            self._tune_aruco_params(self.aruco_params)
             self.detector = cv2.aruco.ArucoDetector(self.aruco_dict, self.aruco_params)
             self.legacy_aruco = False
         except AttributeError:
             self.aruco_dict = cv2.aruco.Dictionary_get(cv2.aruco.DICT_6X6_250)
             self.aruco_params = cv2.aruco.DetectorParameters_create()
+            self._tune_aruco_params(self.aruco_params)
             self.detector = None
             self.legacy_aruco = True
+
+        # Local contrast enhancer fallback for glare / low-contrast indoor lighting
+        self._clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
 
         # Pre-build crisp graphite simulator backdrop once (avoids redundant 30 Hz CPU encoding)
         self._synthetic_frame = self._build_synthetic_backdrop()
@@ -95,6 +101,7 @@ class VisionEngine:
         else:
             try:
                 self.cap = cv2.VideoCapture(self.source)
+                self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # Minimize DroidCam MJPEG stream lag
                 self.synthetic_mode = not self.cap.isOpened()
             except Exception:
                 self.cap = None
@@ -117,8 +124,31 @@ class VisionEngine:
         self.latest_jpeg_bytes: Optional[bytes] = self._synthetic_jpeg
 
         self.rover_pose: Optional[Dict[str, Any]] = None      # {"x": int, "y": int, "yaw": float}
+        self._rover_last_seen: float = 0.0
         self.anchor_pose: Optional[Dict[str, Any]] = None     # {"x": int, "y": int, "yaw": float, "last_seen": float}
         self.anchor_locked: bool = False
+
+    @staticmethod
+    def _tune_aruco_params(params: Any):
+        """Tolerant multi-scale ArUco thresholds for overhead smartphone cameras."""
+        try:
+            params.adaptiveThreshWinSizeMin = 3
+            params.adaptiveThreshWinSizeMax = 35
+            params.adaptiveThreshWinSizeStep = 8
+            params.adaptiveThreshConstant = 7
+            params.minMarkerPerimeterRate = 0.015
+            params.maxMarkerPerimeterRate = 4.0
+            params.polygonalApproxAccuracyRate = 0.05
+            params.perspectiveRemoveIgnoredMarginPerCell = 0.2
+            params.errorCorrectionRate = 0.8
+            params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
+        except Exception:
+            pass
+
+    def _detect_markers(self, gray: np.ndarray):
+        if self.legacy_aruco:
+            return cv2.aruco.detectMarkers(gray, self.aruco_dict, parameters=self.aruco_params)
+        return self.detector.detectMarkers(gray)
 
     @property
     def is_running(self) -> bool:
@@ -230,6 +260,7 @@ class VisionEngine:
                     if is_source_reachable(self.source):
                         try:
                             test_cap = cv2.VideoCapture(self.source)
+                            test_cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
                             if test_cap.isOpened():
                                 if self.cap:
                                     self.cap.release()
@@ -282,18 +313,23 @@ class VisionEngine:
                 time.sleep(0.033)
                 continue
 
-            # Detect ArUco markers on live optical frame
+            # Detect ArUco markers on live optical frame (with fast CLAHE fallback for glare/shadows)
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            if self.legacy_aruco:
-                corners, ids, _ = cv2.aruco.detectMarkers(gray, self.aruco_dict, parameters=self.aruco_params)
-            else:
-                corners, ids, _ = self.detector.detectMarkers(gray)
+            corners, ids, _ = self._detect_markers(gray)
+            ids_flat = [int(i) for i in ids.flatten()] if ids is not None else []
+
+            if ROVER_MARKER_ID not in ids_flat:
+                enhanced = self._clahe.apply(gray)
+                c2, i2, _ = self._detect_markers(enhanced)
+                if i2 is not None:
+                    i2_flat = [int(i) for i in i2.flatten()]
+                    if ROVER_MARKER_ID in i2_flat or (GROUND_ANCHOR_ID in i2_flat and GROUND_ANCHOR_ID not in ids_flat):
+                        corners, ids, ids_flat = c2, i2, i2_flat
 
             detected_rover = None
             detected_anchor = None
 
-            if ids is not None:
-                ids_flat = [int(i) for i in ids.flatten()]
+            if ids_flat:
 
                 # 1. Ground Anchor ID: 0
                 if GROUND_ANCHOR_ID in ids_flat:
@@ -334,7 +370,11 @@ class VisionEngine:
                 self.latest_raw_frame = frame
                 if jpeg_bytes is not None:
                     self.latest_jpeg_bytes = jpeg_bytes
-                self.rover_pose = detected_rover
+                if detected_rover is not None:
+                    self.rover_pose = detected_rover
+                    self._rover_last_seen = now
+                elif self.rover_pose is not None and (now - self._rover_last_seen) > ROVER_HOLD_SEC:
+                    self.rover_pose = None
 
                 if detected_anchor:
                     self.anchor_pose = detected_anchor
